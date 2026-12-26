@@ -137,7 +137,7 @@ import { JumpToRecipe } from "emdash-plugin-recipe-card/astro";
 
 ## What it can reach
 
-EmDash's one-click registry takes sandboxed plugins only, and those cannot bring their own block. This one is a native plugin, installed with npm. Native plugins run with the same access as the site itself.
+EmDash's one-click registry takes sandboxed plugins only, and those cannot bring their own block. This one is a native plugin, installed with npm. The folder `registry/` has a simpler version for the registry, which adds a recipe to a post as normal text. Native plugins run with the same access as the site itself.
 
 The card connects to no other service, except for a recipe with a video: that loads the player from YouTube (its no-cookie address) or Vimeo. The share buttons are plain links. Ticks and timers stay in the reader's browser.
 

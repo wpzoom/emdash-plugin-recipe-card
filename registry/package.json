@@ -1,0 +1,39 @@
+{
+	"name": "emdash-plugin-recipe-card-registry",
+	"version": "0.1.0",
+	"description": "The version of the recipe card for plugins.emdashcms.com. It runs in EmDash's sandbox.",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"main": "dist/index.mjs",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.mts",
+			"import": "./dist/index.mjs"
+		},
+		"./sandbox": "./dist/plugin.mjs"
+	},
+	"files": [
+		"dist",
+		"emdash-plugin.jsonc"
+	],
+	"scripts": {
+		"validate": "emdash-plugin validate",
+		"build": "emdash-plugin build",
+		"typecheck": "tsc --noEmit",
+		"test": "emdash-plugin validate && vitest run",
+		"bundle": "emdash-plugin bundle",
+		"login": "emdash-plugin login",
+		"release": "npm run typecheck && npm test && emdash-plugin publish"
+	},
+	"peerDependencies": {
+		"emdash": ">=1.8.0"
+	},
+	"devDependencies": {
+		"@emdash-cms/plugin-cli": "0.13.9",
+		"@emdash-cms/plugin-test": "^0.2.16",
+		"emdash": "^1.8.0",
+		"typescript": "^5.9.0",
+		"vitest": "^4.1.0"
+	}
+}

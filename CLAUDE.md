@@ -34,7 +34,7 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 ## Decisions
 
 - **A block, not a content type.** It works in any post or page right after installing, with no template to change. If a recipe list or index is wanted later, a content type can use the same fields and the same `readRecipe`.
-- **Native only.** The registry takes sandboxed plugins, and those cannot bring a block or draw it in the page. An isolated frame would lose the site's fonts, printing and the recipe data. If that changes, the name there would be `@wpzoom.com/recipe-card`.
+- **The card is native only.** EmDash's registry takes sandboxed plugins, and those cannot bring a block or draw it in the page. An isolated frame would lose the site's fonts, printing and the recipe data. `registry/` holds a simpler plugin for the registry, see below.
 - **No recipe data without a title and a photo.** Google requires both, and incomplete data shows up as errors in Search Console.
 - **Eight styles, after our WordPress plugin.** The first three of 0.2 were not enough next to other plugins. They share one markup and one print sheet, so a new field is added once. The accent colour is used as a fill, not for text, so it stays readable on any background.
 - **Ticks and timers stay in the reader's browser.** A reload in the middle of cooking must not lose them. "Start again" clears them.
@@ -42,6 +42,17 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - **No buttons for shops.** Walmart and Kroger are only in the US and need partner accounts. Copying the ingredients works everywhere.
 - **No question about notifications.** A timer uses them only if the reader already allowed them for the site.
 - **Total time is not calculated.** Prep plus cook is wrong for anything that rests or cools.
+
+## The registry version
+
+`registry/` is a plugin of its own, for `@wpzoom.com/recipe-card` on plugins.emdashcms.com. A panel beside the editor puts the recipe in the post as normal headings and lists, and the page gets the recipe data that is read back from that text. It has its own `package.json`, version and tests, and is not in the npm package.
+
+- It uses `src/recipe.ts` and `src/time.ts` from here. After a change in those, run its tests too.
+- `src/text.ts` writes and reads the text, `src/panel.ts` is the panel, `src/plugin.ts` the recipe data.
+- The keys of the blocks, `recipe-<part>-...`, are in the posts of every site. Do not rename them.
+- EmDash's sandbox on Node sites has no `URL.canParse`, but the test sandbox has. That is what `src/polyfill.ts` is for. Check a change in a real site as well: install the packed file and add it to `sandboxed` in the site's config.
+- The panel loads again after every autosave. EmDash's window for a change shows headings and lists as code, which a plugin cannot change.
+- Release: in `registry/`, raise `version` in `package.json`, run `npm run typecheck` and `npm test`, commit, then stop. Pavel runs `npm run login -- wpzoom.com` and `npm run release`. The texts and pictures in `listing/` belong to a release, so changing them needs a new version.
 
 ## Stored names
 

@@ -1,0 +1,5 @@
+- The plugin contacts no other servers and stores nothing except the words in its settings.
+- It reads the post you are editing, and published posts when they are shown, to find the recipe.
+- It reads bylines, to name the recipe's author for Google.
+- It never saves or publishes. A recipe is proposed to the editor, and you choose **Apply changes**.
+- Only people who may edit a post can use the panel in it.

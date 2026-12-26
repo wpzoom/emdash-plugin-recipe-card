@@ -1,0 +1,62 @@
+{
+	"$schema": "./node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+
+	"slug": "recipe-card",
+	// The Atmosphere (Bluesky) account that publishes. It is fixed by the first release.
+	"publisher": "wpzoom.com",
+	"license": "MIT",
+	"author": { "name": "WPZOOM", "url": "https://www.wpzoom.com" },
+	"security": { "url": "https://github.com/wpzoom/emdash-plugin-recipe-card/security" },
+	"repo": "https://github.com/wpzoom/emdash-plugin-recipe-card",
+
+	"name": "Recipe Card",
+	"description": "Add a recipe to a post from a simple form, with the recipe data Google asks for.",
+	"keywords": ["recipe", "recipes", "food blog", "schema", "structured data"],
+	"sections": {
+		"description": { "file": "listing/description.md" },
+		"installation": { "file": "listing/installation.md" },
+		"faq": { "file": "listing/faq.md" },
+		"security": { "file": "listing/security.md" }
+	},
+	"release": {
+		"requires": { "env:emdash": ">=1.8.0" },
+		"artifacts": {
+			"icon": { "file": "./listing/icon.png" },
+			"screenshots": [
+				{ "file": "./listing/screenshots/post.png" },
+				{ "file": "./listing/screenshots/form.png" },
+				{ "file": "./listing/screenshots/google.png" }
+			]
+		}
+	},
+
+	// Site owners agree to these when they install. Changing any of them needs a new version.
+	"capabilities": ["content:read", "content:revisions:read", "bylines:read", "admin.editor-draft:read", "admin.editor-draft:patch"],
+	"allowedHosts": [],
+	"storage": {},
+
+	"admin": {
+		"editorPanels": [
+			{
+				"id": "recipe",
+				"title": "Recipe",
+				"route": "panel",
+				"collections": ["posts", "pages", "recipes"],
+				"draft": { "read": { "fields": ["content"] }, "patch": { "fields": ["content"] } }
+			}
+		],
+		"settingsSchema": {
+			"ingredients": { "type": "string", "label": "Your word for \"Ingredients\"", "description": "The words the plugin writes in a post, for example for a site in another language. Leave a field empty for the usual word. Recipes that are already in posts stay as they are." },
+			"steps": { "type": "string", "label": "Your word for \"Directions\"" },
+			"notes": { "type": "string", "label": "Your word for \"Notes\"" },
+			"prepTime": { "type": "string", "label": "Your word for \"Prep time\"" },
+			"cookTime": { "type": "string", "label": "Your word for \"Cook time\"" },
+			"restTime": { "type": "string", "label": "Your word for \"Rest time\"" },
+			"totalTime": { "type": "string", "label": "Your word for \"Total time\"" },
+			"servings": { "type": "string", "label": "Your word for \"Servings\"" },
+			"course": { "type": "string", "label": "Your word for \"Course\"" },
+			"cuisine": { "type": "string", "label": "Your word for \"Cuisine\"" },
+			"calories": { "type": "string", "label": "Your word for \"Calories per serving\"" }
+		}
+	}
+}
