@@ -10,6 +10,8 @@ const MOST_ENTRIES = 500;
 const HOLDS_BLOCKS = ["portableText", "blocks", "json", "repeater"];
 const GOOGLE_TEST = "https://search.google.com/test/rich-results";
 
+type Item = Awaited<ReturnType<NonNullable<RouteContext["content"]>["list"]>>["items"][number];
+
 /** Where the next page starts: a collection, and EmDash's own mark inside it. */
 interface Place {
 	collection: string;
@@ -30,7 +32,9 @@ export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | 
 	const start = readPlace(ctx.input);
 	const first = start ? collections.findIndex(({ slug }) => slug === start.collection) : 0;
 
-	const rows: Array<Record<string, unknown>> = [];
+	// EmDash keeps the later edits of a draft apart from the entry, so whether one has a recipe is known only after the next step.
+	const entries: Array<{ collection: string; titleField?: string | null; item: Item; draft: string | null }> = [];
+	let found = 0;
 	let next: Place | null = null;
 	let read = 0;
 	for (let i = Math.max(0, first); i < collections.length && !next; i++) {
@@ -38,37 +42,47 @@ export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | 
 		let cursor = i === first ? start?.cursor : undefined;
 		do {
 			const { items, cursor: following } = await ctx.content!.list(slug, { limit: ENTRIES, cursor });
-			for (const { id, data, status, locale, slug: name } of items) {
-				const recipes = findRecipes(data);
-				if (!recipes.length) continue;
-				// Only a published page has an address that Google can open.
-				const address = status === "published" ? await ctx.content!.getPublicUrl?.(slug, id).catch(() => null) : null;
-				const entry = String(data[titleField ?? "title"] ?? data.title ?? data.name ?? name ?? id);
-				for (const recipe of recipes) {
-					const { needed, useful } = check(recipe);
-					rows.push({
-						recipe: readRecipe(recipe).title || "No title",
-						entry,
-						status,
-						needed: needed.join(", ") || "Nothing",
-						useful: useful.join(", ") || "Nothing",
-						edit: { type: "link", label: "Edit", target: { kind: "content", collection: slug, id, ...(locale && { locale }) } },
-						...(address &&
-							!/^https?:\/\/(?:localhost|127\.|\[::1\])/.test(address) && {
-								test: { type: "link", label: "Test in Google", target: { kind: "external", url: `${GOOGLE_TEST}?url=${encodeURIComponent(address)}` } },
-							}),
-					});
-				}
+			for (const item of items) {
+				const recipes = findRecipes(item.data).length;
+				const draft = (item.status !== "published" && item.draftRevisionId) || null;
+				if (!recipes && !draft) continue;
+				entries.push({ collection: slug, titleField, item, draft });
+				found += recipes || 1;
 			}
 			cursor = following;
 			read += items.length;
-			if (rows.length >= ROWS || read >= MOST_ENTRIES) {
+			if (found >= ROWS || read >= MOST_ENTRIES) {
 				const after = collections[i + 1];
 				next = cursor ? { collection: slug, cursor } : after ? { collection: after.slug } : null;
 				if (next) break;
 			}
 		} while (cursor);
 	}
+
+	// Last, because Cloudflare's free plan allows few questions to the database. One that is refused here costs a detail, not the page.
+	const drafts = await Promise.all(entries.map(({ collection, item, draft }) => (draft ? ctx.content!.getRevision?.(collection, item.id, draft).catch(() => null) : null)));
+	const listed = entries.map((entry, i) => ({ ...entry, data: drafts[i]?.data ?? entry.item.data })).filter(({ data }) => findRecipes(data).length);
+	// Only a published page has an address that Google can open.
+	const addresses = await Promise.all(listed.map(({ collection, item }) => (item.status === "published" ? ctx.content!.getPublicUrl?.(collection, item.id).catch(() => null) : null)));
+	const rows = listed.flatMap(({ collection, titleField, item: { id, slug, status, locale }, data }, i) => {
+		const address = addresses[i];
+		const entry = String(data[titleField ?? "title"] ?? data.title ?? data.name ?? slug ?? id);
+		return findRecipes(data).map((recipe) => {
+			const { needed, useful } = check(recipe);
+			return {
+				recipe: readRecipe(recipe).title || "No title",
+				entry,
+				status,
+				needed: needed.join(", ") || "Nothing",
+				useful: useful.join(", ") || "Nothing",
+				edit: { type: "link", label: "Edit", target: { kind: "content", collection, id, ...(locale && { locale }) } },
+				...(address &&
+					!/^https?:\/\/(?:localhost|127\.|\[::1\])/.test(address) && {
+						test: { type: "link", label: "Test in Google", target: { kind: "external", url: `${GOOGLE_TEST}?url=${encodeURIComponent(address)}` } },
+					}),
+			};
+		});
+	});
 
 	return {
 		blocks: [

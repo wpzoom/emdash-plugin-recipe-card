@@ -58,7 +58,6 @@ Restart or deploy the site.
 - **Steps**: add one at a time, or paste them all into one step. Every line becomes a step, and numbers in front are removed. A step with only a photo gets no number.
 - **Photo**: Google shows recipes only with a photo. Without a title and a photo the card still works, but no recipe data is added. A photo at least 1200 pixels wide is best.
 - **Total time**: fill it in when the recipe needs resting or cooling. It is not calculated from the other two.
-
 - **Servings**: start with a number, such as "6 bowls". Without a number readers cannot change it.
 - **Amounts**: whole numbers, decimals, fractions and ranges change with the servings: "1 1/2 cups", "2-3 cloves", "200 g". Amounts written in the steps do not change.
 - **Nutrition**: for one serving. Google gets it only when the servings are filled in.
@@ -88,6 +87,7 @@ EmDash's one-click registry takes sandboxed plugins only, and those cannot bring
 | --- | --- |
 | `content:read` | To read the recipe on the page and make the recipe data. |
 | `content:write` | To write the version of the recipe format into the block when a post is saved. |
+| `content:revisions:read` | To read the latest version of a draft, for the Recipes page. |
 | `bylines:read` | To name the author in the recipe data. |
 | `schema:read` | To find the content types that can hold recipes, for the Recipes page. |
 

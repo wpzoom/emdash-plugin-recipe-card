@@ -267,7 +267,7 @@ const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-w
 		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 28px; }
 		.recipe-block :is(.recipe-block__tools, .recipe-block__count button, .recipe-block__video, .recipe-block__steps img, .recipe-block__picture) { display: none; }
 		.recipe-block .recipe-block__count { display: inline; margin: 0; }
-		.recipe-block .recipe-block__count input { width: auto; height: auto; line-height: inherit; vertical-align: baseline; field-sizing: content; }
+		.recipe-block .recipe-block__count input { height: auto; line-height: inherit; vertical-align: baseline; }
 		.recipe-block.recipe-block--panel .recipe-block__ingredients { padding: 0; background: none; }
 		.recipe-block--panel .recipe-block__main .recipe-block__steps { padding-top: 0; }
 		.recipe-block--panel .recipe-block__steps li:not(.recipe-block__picture)::before { border-color: currentColor; background: none; color: inherit; }
@@ -277,6 +277,10 @@ const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-w
 		.recipe-block.recipe-block--photo .recipe-block__photo img { aspect-ratio: 4 / 3; border-radius: 6px; }
 		.recipe-block li { break-inside: avoid; }
 		.recipe-block :is(.recipe-block__heading, .recipe-block__group) { break-after: avoid; }
+
+		@supports (field-sizing: content) {
+			.recipe-block .recipe-block__count input { width: auto; field-sizing: content; }
+		}
 
 		/* The print button: hide all but the card, and undo the page's layout around it. */
 		.recipe-block-printing { color-scheme: only light; }

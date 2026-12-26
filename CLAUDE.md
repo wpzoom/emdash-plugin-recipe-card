@@ -17,7 +17,7 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - `src/astro` (the card) goes out as source, because the site compiles it. It uses `src/recipe.ts` and `src/amounts.ts`, which go out as source too, so both are in `files` in `package.json`.
 - `src/recipe.ts` has no EmDash or Astro in it: reading a saved block, and making the recipe data. That is what the tests cover.
 - `src/amounts.ts` changes the amounts in an ingredient line. It runs in the reader's browser, always from the line as it was written, never from a rounded one.
-- The Recipes page has no code of its own in the admin. EmDash posts to the route named `admin` and draws the blocks it returns. "Load more" replaces the list. EmDash reads the site's address when it starts, so a local site shows no link to Google's test.
+- The Recipes page has no code of its own in the admin. EmDash posts to the route named `admin` and draws the blocks it returns. "Load more" replaces the list. Edits of a draft are in a revision, not in the entry, so the page reads that one. It lists first and looks up drafts and addresses last, because Cloudflare's free plan allows 50 database queries in a request. EmDash reads the site's address when it starts, so a local site shows no link to Google's test.
 - The card and the recipe data both go through `readRecipe`, so they always say the same.
 - EmDash escapes the JSON-LD it is given. Do not print JSON-LD from the card.
 - Photo addresses in the recipe data go through the site's image service, because EmDash's `robots.txt` closes `/_emdash/`, where uploads live. Do not use Astro's `getImage` there: on a page built ahead it fetches the photo from the live site and can stop the build.

@@ -75,6 +75,7 @@ test("videos", async () => {
 	for (const address of ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s", "youtube.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ?si=abc", "https://m.youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/embed/dQw4w9WgXcQ", "http://youtube.com/live/dQw4w9WgXcQ"]) assert.equal(player(address), youtube, address);
 	assert.equal(player("https://vimeo.com/76979871"), "https://player.vimeo.com/video/76979871?dnt=1");
 	assert.equal(player("https://vimeo.com/76979871/ab12cd34ef"), "https://player.vimeo.com/video/76979871?h=ab12cd34ef&dnt=1");
+	for (const address of ["https://vimeo.com/showcase/1234567/video/76979871", "https://vimeo.com/groups/12345/videos/76979871", "https://vimeo.com/channels/staffpicks/76979871"]) assert.equal(player(address), "https://player.vimeo.com/video/76979871?dnt=1", address);
 	assert.equal(player("https://player.vimeo.com/video/76979871?h=ab12"), "https://player.vimeo.com/video/76979871?h=ab12&dnt=1");
 	for (const bad of ["", "soup", "https://youtube.com/", "https://youtube.com/@name", "https://youtube.com/watch?v=\"><script>", "https://evil.example/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.example/embed/dQw4w9WgXcQ", "javascript:alert(1)", "https://vimeo.com/about", {}]) assert.equal(player(bad), undefined, String(bad));
 

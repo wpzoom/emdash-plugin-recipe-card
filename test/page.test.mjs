@@ -8,7 +8,7 @@ const entry = (id, blocks, more) => ({ id, slug: id, status: "published", locale
 const field = (type) => ({ fields: [{ type }], titleField: null });
 
 /** A site with these entries, listed in pages like EmDash does. */
-function site(entries, collections = [{ slug: "posts", ...field("portableText") }]) {
+function site(entries, collections = [{ slug: "posts", ...field("portableText") }], revisions = {}) {
 	const asked = [];
 	const content = {
 		list: async (slug, { limit, cursor = "0" }) => {
@@ -16,6 +16,10 @@ function site(entries, collections = [{ slug: "posts", ...field("portableText") 
 			const all = entries[slug] ?? [];
 			const end = Number(cursor) + limit;
 			return { items: all.slice(Number(cursor), end), cursor: end < all.length ? String(end) : undefined };
+		},
+		getRevision: async (_slug, _id, revision) => {
+			if (!revisions[revision]) throw new Error("no revision");
+			return { data: revisions[revision] };
 		},
 		getPublicUrl: async (slug, id) => {
 			if (id === "broken") throw new Error("no address");
@@ -44,6 +48,15 @@ test("lists every recipe and what it lacks", async () => {
 	assert.equal(table.rows[3].test, undefined);
 	assert.equal(table.next_cursor, undefined);
 	assert.deepEqual(asked, ["posts"]);
+});
+
+test("a draft is read as it was last edited, a published entry as readers see it", async () => {
+	const { open } = site(
+		{ posts: [entry("a", [], { status: "draft", draftRevisionId: "r1" }), entry("b", [recipe("Old")], { status: "draft", draftRevisionId: "gone" }), entry("c", [recipe("Live")], { draftRevisionId: "r2" }), entry("d", [recipe("Removed")], { status: "draft", draftRevisionId: "r3" })] },
+		undefined,
+		{ r1: { title: "New post", content: [recipe("New", { photo: "/a.jpg" })] }, r2: { title: "x", content: [recipe("Later")] }, r3: { title: "y", content: [] } },
+	);
+	assert.deepEqual((await open({ type: "page_load" })).rows.map((row) => [row.recipe, row.entry, row.needed]), [["New", "New post", "Nothing"], ["Old", "Post b", "Photo"], ["Live", "Post c", "Photo"]]);
 });
 
 test("many recipes come in parts, each one once", async () => {

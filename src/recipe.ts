@@ -137,7 +137,9 @@ function video(address: unknown, date: unknown): Recipe["video"] {
 		return { player: `https://www.youtube-nocookie.com/embed/${id}`, image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, date: day(date) };
 	}
 	if (host === "vimeo.com") {
-		const at = path.findIndex((part) => /^\d{5,}$/.test(part));
+		// In "/showcase/123456/video/987654" and "/groups/name/videos/987654" the first number is not the video's.
+		const from = path.findIndex((part) => /^videos?$/.test(part)) + 1;
+		const at = path.findIndex((part, i) => i >= from && /^\d{5,}$/.test(part));
 		if (at < 0) return null;
 		// Unlisted videos have a second code.
 		const code = url.searchParams.get("h") ?? path[at + 1] ?? "";

@@ -33,7 +33,7 @@ export function createPlugin() {
 	return definePlugin({
 		id: "recipe-card",
 		version: manifest.version,
-		capabilities: ["content:read", "content:write", "bylines:read", "schema:read"],
+		capabilities: ["content:read", "content:write", "content:revisions:read", "bylines:read", "schema:read"],
 		hooks: {
 			"content:beforeSave": async ({ content }) => {
 				const stamped = stampVersion(content);
