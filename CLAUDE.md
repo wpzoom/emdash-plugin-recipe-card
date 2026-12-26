@@ -1,6 +1,6 @@
 # Recipe card for EmDash
 
-A native EmDash plugin, published as the npm package `emdash-plugin-recipes`. What it does and how a site uses it is in `README.md`.
+A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`. What it does and how a site uses it is in `README.md`.
 
 ## Build and test
 
@@ -23,7 +23,7 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipes`. Wh
 ## Decisions
 
 - **A block, not a content type.** It works in any post or page right after installing, with no template to change. If a recipe list or index is wanted later, a content type can use the same fields and the same `readRecipe`.
-- **Native only.** The registry takes sandboxed plugins, and those cannot bring a block or draw it in the page. An isolated frame would lose the site's fonts, printing and the recipe data. If that changes, the name there would be `@wpzoom.com/recipes`.
+- **Native only.** The registry takes sandboxed plugins, and those cannot bring a block or draw it in the page. An isolated frame would lose the site's fonts, printing and the recipe data. If that changes, the name there would be `@wpzoom.com/recipe-card`.
 - **No recipe data without a title and a photo.** Google requires both, and incomplete data shows up as errors in Search Console.
 - **Total time is not calculated.** Prep plus cook is wrong for anything that rests or cools.
 
@@ -33,7 +33,7 @@ These are in the content of every site that uses the plugin. Do not rename them.
 
 | Name | Why |
 | --- | --- |
-| Plugin id `recipes` | Settings are stored under it. Short, and it matches the package name. |
+| Plugin id `recipe-card` | Settings are stored under it. Short, and it matches the package name. |
 | Block type `recipeCard` | Says what it is, and leaves `recipe` free for a content type. |
 | `dataVersion: 1` | Added on every save. Raise it only when old data has to be read differently, and keep reading the old one in `readRecipe`. |
 | `title`, `photo`, `summary`, `servings`, `notes`, `course`, `cuisine`, `keywords` | Plain words, the same as in the form. `servings` is text, so "12 cookies" works. |

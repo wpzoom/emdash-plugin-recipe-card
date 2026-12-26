@@ -1,5 +1,5 @@
 {
-  "name": "emdash-plugin-recipes",
+  "name": "emdash-plugin-recipe-card",
   "version": "0.1.0",
   "description": "Recipe card for EmDash sites: a block for ingredients, steps and times, with a print button and recipe data for Google.",
   "keywords": [
@@ -16,7 +16,7 @@
   "author": "WPZOOM (https://www.wpzoom.com)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wpzoom/emdash-plugin-recipes.git"
+    "url": "git+https://github.com/wpzoom/emdash-plugin-recipe-card.git"
   },
   "type": "module",
   "main": "./dist/index.mjs",

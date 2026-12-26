@@ -28,7 +28,7 @@ const origin = (url?: string | null) => (url && URL.canParse(url) && /^https?:/i
 
 export function createPlugin() {
 	return definePlugin({
-		id: "recipes",
+		id: "recipe-card",
 		version: manifest.version,
 		capabilities: ["content:read", "content:write", "bylines:read"],
 		hooks: {

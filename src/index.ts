@@ -1,16 +1,16 @@
 import type { PluginDescriptor } from "emdash";
 import manifest from "../package.json" with { type: "json" };
 
-/** Register in astro.config.mjs: `emdash({ plugins: [recipes()] })`. */
-export default function recipes(): PluginDescriptor {
+/** Register in astro.config.mjs: `emdash({ plugins: [recipeCard()] })`. */
+export default function recipeCard(): PluginDescriptor {
 	return {
-		id: "recipes",
-		displayName: "Recipes",
+		id: "recipe-card",
+		displayName: "Recipe card",
 		description: "Adds a recipe card to posts and pages, with a print button and recipe data for search engines.",
 		version: manifest.version,
 		format: "native",
-		entrypoint: "emdash-plugin-recipes/plugin",
-		componentsEntry: "emdash-plugin-recipes/astro",
+		entrypoint: "emdash-plugin-recipe-card/plugin",
+		componentsEntry: "emdash-plugin-recipe-card/astro",
 		options: {},
 	};
 }

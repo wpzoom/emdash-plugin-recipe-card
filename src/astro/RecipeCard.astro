@@ -11,7 +11,7 @@ const { node } = Astro.props;
 const recipe = readRecipe(node);
 if (isEmpty(recipe)) return;
 
-const words = labels(await getPluginSettings("recipes"));
+const words = labels(await getPluginSettings("recipe-card"));
 // Without a language Intl takes the server's.
 const time = (minutes: number) => minutes && duration(minutes, Astro.currentLocale ?? "en");
 // A step with only a photo is not numbered.

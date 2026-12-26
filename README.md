@@ -23,19 +23,19 @@ Needs EmDash 1.8 or newer.
 ## Install
 
 ```bash
-npm install emdash-plugin-recipes
+npm install emdash-plugin-recipe-card
 ```
 
 Add it to `astro.config.mjs`:
 
 ```js
-import recipes from "emdash-plugin-recipes";
+import recipeCard from "emdash-plugin-recipe-card";
 
 export default defineConfig({
 	integrations: [
 		emdash({
 			// ...the site's own settings
-			plugins: [recipes()],
+			plugins: [recipeCard()],
 		}),
 	],
 });
