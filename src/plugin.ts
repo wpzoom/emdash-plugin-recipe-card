@@ -1,8 +1,8 @@
 import { definePlugin, type PluginContext } from "emdash";
 import manifest from "../package.json" with { type: "json" };
-import { recipesPage } from "./page.ts";
+import { listRecipes } from "./page.ts";
 import { average, entryKey, readRatings, vote } from "./ratings.ts";
-import { BLOCK, CORNERS, DIETS, ENTRY_TAG, EXTRAS, findRecipes, IMAGE_WIDTH, JUMP, LABELS, NUTRIENTS, readRecipe, recipeData, stampVersion, STYLES, TOOLS, type Diet, type Nutrient } from "./recipe.ts";
+import { BLOCK, CORNERS, DIETS, ENTRY_TAG, EXTRAS, findRecipes, IMAGE_WIDTH, JUMP, LABELS, look, NUTRIENTS, readRecipe, recipeData, stampVersion, STYLES, TOOLS, type Diet, type Nutrient } from "./recipe.ts";
 
 /**
  * Full address of a photo, cut to a size for search engines.
@@ -81,17 +81,29 @@ export function createPlugin() {
 			},
 		},
 		routes: {
-			// EmDash asks this for what is on the plugin's page in the admin. Its list names drafts, so it is for people who may read those.
-			admin: { methods: ["POST"], permission: "content:read_drafts", handler: (ctx) => recipesPage(ctx) },
+			// The list names drafts, so it is for people who may read those.
+			recipes: { methods: ["POST"], permission: "content:read_drafts", handler: (ctx) => listRecipes(ctx) },
 			// For readers, so without signing in. They give numbers of votes and nothing about voters.
 			ratings: { methods: ["GET"], public: true, handler: (ctx) => readRatings(ctx) },
 			vote: { methods: ["POST"], public: true, handler: (ctx) => vote(ctx) },
+			// For the previews. Writers see them too, and EmDash gives the settings only to people who may change them.
+			look: {
+				methods: ["GET"],
+				permission: "content:read_drafts",
+				handler: async (ctx) => {
+					const [style, accentColor, corners] = await Promise.all(["style", "accentColor", "corners"].map((key) => ctx.settings.get(key)));
+					return { style: look({ style }).style, accentColor: typeof accentColor === "string" ? accentColor : "", corners: typeof corners === "string" && Object.hasOwn(CORNERS, corners) ? corners : "rounded" };
+				},
+			},
 		},
 		admin: {
-			pages: [{ path: "/", label: "Recipes", icon: "cooking-pot" }],
+			pages: [
+				{ path: "/", label: "Recipes", icon: "cooking-pot" },
+				{ path: "/style", label: "Card style", icon: "palette" },
+			],
 			settingsSchema: {
-				style: { type: "select", label: "Card style", description: "A recipe can have its own.", options: options(STYLES), default: "base" },
-				accentColor: { type: "string", label: "Accent colour", description: "For buttons, ticked boxes and numbers, such as #b3402e. Leave it empty for the usual colours of the style, or of the site." },
+				style: { type: "select", label: "Card style", description: "To see them, open Card style in the menu under Plugins. A recipe can have its own.", options: options(STYLES), default: "base" },
+				accentColor: { type: "string", label: "Accent colour", description: "For buttons, ticked boxes and numbers, such as #b3402e. Leave it empty for the usual colours of the style, or of the site. There is a colour picker under Card style in the menu." },
 				corners: { type: "select", label: "Corners", options: options(CORNERS), default: "rounded" },
 				...Object.fromEntries(Object.entries(TOOLS).map(([key, label]) => [key, { type: "boolean" as const, label, default: true }])),
 				...Object.fromEntries(Object.entries(EXTRAS).map(([key, label]) => [key, { type: "boolean" as const, label, default: false }])),
@@ -173,7 +185,7 @@ export function createPlugin() {
 						{ type: "text_input", action_id: "video", label: "Video, the address of its YouTube or Vimeo page", placeholder: "https://www.youtube.com/watch?v=..." },
 						{ type: "text_input", action_id: "videoDate", label: "Day the video was put online (Google needs it)", placeholder: "2026-12-31" },
 						{ type: "text_input", action_id: "social", label: "This recipe on Instagram, TikTok, YouTube, Facebook or Pinterest, one address per line", multiline: true },
-						{ type: "select", action_id: "style", label: "Card style for this recipe", options: [{ label: "Same as in the settings", value: "same" }, ...options(STYLES)] },
+						{ type: "select", action_id: "style", label: "Card style for this recipe. For pictures, close this and see Recipe card beside the text.", options: [{ label: "Same as in the settings", value: "same" }, ...options(STYLES)] },
 					],
 				},
 				{

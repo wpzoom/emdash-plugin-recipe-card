@@ -103,7 +103,13 @@ A time in a step, such as "Bake for 25 minutes", becomes a timer by itself. This
 
 ## Changing the look
 
-The card style, the accent colour, the corners, the tools for readers and the words are in the plugin's settings: Plugins, then Recipe card.
+Open **Card style** in the admin's menu, under Plugins. It shows all eight styles, with your accent colour and corners as you pick them.
+
+<img src="screenshots/style.png" width="820" alt="The Card style page, with a preview of every style">
+
+One recipe can have its own style. Open its post and look for **Recipe card** beside the text. It is there once the post with the recipe has been saved.
+
+The tools for readers and the words are in the plugin's settings: Plugins, then Recipe card. The Recipes page links to them.
 
 For more, set these in the site's CSS:
 
@@ -155,7 +161,7 @@ The card connects to no other service, except for a recipe with a video: that lo
 - A timer rings only while a page with a recipe is open in the browser. On a phone, keep the screen on.
 - On a page built ahead of time or kept in a cache, the stars on the card are current, but Google sees the votes from when the page was made.
 - EmDash's media library does not count photos inside plugin blocks as used. Check your recipes before you delete a photo.
-- The Recipes page is for everyone who can read drafts. The settings are for administrators.
+- The Recipes page is for everyone who can read drafts. Only administrators can change the card style of the site and the settings.
 - Keeping the screen on needs https and a browser that can do it. The switch is hidden in others.
 - Good recipe data does not promise a recipe result in Google. Check a page with the [Rich Results Test](https://search.google.com/test/rich-results).
 

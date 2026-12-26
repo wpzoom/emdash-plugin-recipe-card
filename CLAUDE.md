@@ -13,7 +13,9 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 
 ## How it is put together
 
-- `src/index.ts` is what goes in `astro.config.mjs`. `src/plugin.ts` holds the block's form, the settings, the hooks and the routes. The Recipes page is in `src/page.ts`, the votes are in `src/ratings.ts`. Both are built into `dist`.
+- `src/index.ts` is what goes in `astro.config.mjs`. `src/plugin.ts` holds the block's form, the settings, the hooks and the routes. The list for the Recipes page is in `src/page.ts`, the votes are in `src/ratings.ts`. Both are built into `dist`.
+- `src/admin` is what the plugin brings to the admin as React: the pages "Recipes" and "Card style", and the panel beside a post. EmDash's own settings page and block form cannot show pictures or a colour picker. With an `adminEntry`, EmDash no longer draws pages from blocks: they leave the menu, and "/" shows the first React page. The page saves to the same settings. The previews are the card's own CSS on a short sample (`sample.ts`, which repeats the markup of `RecipeCard.astro`: change both), in a shadow root. `tsdown.config.ts` puts the CSS and the photo into the script as text.
+- The panel writes to the open post through `editorDraft.patch`. EmDash asks `isVisible` again only when the post is saved.
 - `src/astro` (the card) goes out as source, because the site compiles it. It uses `src/recipe.ts`, `src/amounts.ts` and `src/time.ts`, which go out as source too, so they are in `files` in `package.json`.
 - `src/recipe.ts` has no EmDash or Astro in it: reading a saved block, and making the recipe data. That is what the tests cover.
 - `src/amounts.ts` changes the amounts in an ingredient line. It runs in the reader's browser, always from the line as it was written, never from a rounded one.
@@ -23,7 +25,7 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - Votes: one record per entry in the plugin's storage, written with `compareAndSet` so that two at once both count. The page's `recipe-card-entry` meta tag tells the script which entry it is on. The average on the card is asked for in the browser, so it is right on cached pages. The one in the recipe data is from when the page was made.
 - `content:afterDelete` also runs when an entry goes to the trash. Only `permanent` removes its votes.
 - `video.ts` talks to the YouTube and Vimeo players by message, without their scripts. Vimeo answers with its old names (`playProgress`, not `timeupdate`). Some Vimeo samples are copy-protected and do not play in every browser. Test with `https://vimeo.com/1084537`.
-- The Recipes page has no code of its own in the admin. EmDash posts to the route named `admin` and draws the blocks it returns. "Load more" replaces the list. Edits of a draft are in a revision, not in the entry, so the page reads that one. It lists first and looks up drafts and addresses last, because Cloudflare's free plan allows 50 database queries in a request. EmDash reads the site's address when it starts, so a local site shows no link to Google's test.
+- The Recipes page asks the route `recipes`. Edits of a draft are in a revision, not in the entry, so the page reads that one. It lists first and looks up drafts and addresses last, because Cloudflare's free plan allows 50 database queries in a request. EmDash reads the site's address when it starts, so a local site shows no link to Google's test.
 - The card and the recipe data both go through `readRecipe`, so they always say the same.
 - EmDash escapes the JSON-LD it is given. Do not print JSON-LD from the card.
 - Photo addresses in the recipe data go through the site's image service, because EmDash's `robots.txt` closes `/_emdash/`, where uploads live. Do not use Astro's `getImage` there: on a page built ahead it fetches the photo from the live site and can stop the build.
@@ -66,6 +68,7 @@ These are in the content of every site that uses the plugin. Do not rename them.
 | Block type `recipeJump` | The "Jump to recipe" link. Its field is `label`. |
 | The block's `_key` | EmDash's own. Votes and ticks are stored under the entry and this key, because a duplicated post keeps its keys. |
 | Storage `ratings`, key `posts/<id>` | `recipes`: sum and count for each block key. `today`: scrambled addresses for the daily limit. |
+| Page `/style`, panel `style`, routes `look` and `recipes` | The admin's own. Nothing is stored under them. |
 | Routes `ratings` and `vote`, meta tag `recipe-card-entry` | Cached pages keep using them. |
 | `title`, `photo`, `summary`, `servings`, `notes`, `difficulty`, `course`, `cuisine`, `keywords` | Plain words, the same as in the form. `servings` is text, so "12 cookies" works. |
 | `prepTime`, `cookTime`, `restTime`, `totalTime` | Whole minutes. |

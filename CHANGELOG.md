@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- New: Card style page in the admin, with a preview of every style
+- New: colour picker for the accent colour
+- New: choose a recipe's own style from previews, beside the post
+- Improved: Load more on the Recipes page adds to the list
+- Improved: links to the card style and the settings on the Recipes page
+
 ## 0.3.0
 
 - New: eight card styles, and a setting for the corners

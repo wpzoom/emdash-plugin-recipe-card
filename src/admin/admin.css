@@ -1,0 +1,47 @@
+/* The admin's own text and colours, in light and dark. */
+.recipe-admin { --line: color-mix(in srgb, currentColor 22%, transparent); display: flex; flex-direction: column; gap: 32px; max-width: 1180px; font-size: 14px; line-height: 1.5; }
+.recipe-admin h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.3; }
+.recipe-admin h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.recipe-admin p { margin: 4px 0 0; max-width: 70ch; }
+.recipe-admin small { display: block; font-size: 13px; opacity: 0.75; }
+.recipe-admin a { text-decoration: underline; text-underline-offset: 3px; }
+.recipe-admin fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.recipe-admin legend { padding: 0; margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+.recipe-admin :is(button, .recipe-admin__button, input[type="text"]) { box-sizing: border-box; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.recipe-admin button { cursor: pointer; font-weight: 500; }
+.recipe-admin button:disabled { cursor: default; opacity: 0.5; }
+.recipe-admin button.recipe-admin__save { min-width: 88px; border-color: transparent; background: light-dark(#111, #fff); color: light-dark(#fff, #111); }
+.recipe-admin :is(button, input):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.recipe-admin__styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 20px; }
+.recipe-admin__styles legend { grid-column: 1 / -1; }
+.recipe-admin__styles label { display: block; position: relative; cursor: pointer; }
+.recipe-admin__styles[disabled] label { cursor: default; }
+.recipe-admin__styles input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.recipe-admin__styles span { display: block; margin-bottom: 8px; border-radius: 8px; outline: 1px solid var(--line); }
+.recipe-admin__styles label:hover span { outline: 2px solid var(--line); }
+.recipe-admin__styles input:checked + span { outline: 2px solid currentColor; outline-offset: 3px; }
+.recipe-admin__styles input:focus-visible + span { outline-width: 4px; }
+.recipe-admin__styles strong { font-weight: 600; }
+
+.recipe-admin__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.recipe-admin__row input[type="color"] { width: 48px; height: 36px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: transparent; cursor: pointer; }
+.recipe-admin__row input[type="text"] { width: 120px; }
+.recipe-admin__row label { display: flex; align-items: center; gap: 7px; margin-inline-end: 12px; cursor: pointer; }
+.recipe-admin__bar { position: sticky; bottom: 14px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; align-self: start; margin-bottom: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: light-dark(#fff, #161616); }
+.recipe-admin__bar span:not(:empty) { padding-inline-end: 8px; }
+
+.recipe-admin .recipe-admin__button { text-decoration: none; font-weight: 500; }
+.recipe-admin__table { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.recipe-admin table { width: 100%; border-collapse: collapse; }
+.recipe-admin :is(th, td) { padding: 12px 14px; vertical-align: top; text-align: start; font-weight: 400; }
+.recipe-admin thead th { font-weight: 600; white-space: nowrap; }
+.recipe-admin tbody :is(th, td) { border-top: 1px solid var(--line); }
+.recipe-admin tbody th { min-width: 140px; font-weight: 600; }
+.recipe-admin td:nth-child(6) { min-width: 200px; }
+.recipe-admin td a { display: block; white-space: nowrap; }
+
+/* Beside a post there is less room. */
+.recipe-admin--panel { gap: 18px; }
+.recipe-admin--panel .recipe-admin__styles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.recipe-admin--panel legend { font-size: 14px; }

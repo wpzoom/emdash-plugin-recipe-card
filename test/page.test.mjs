@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { recipesPage } from "../src/page.ts";
+import { listRecipes } from "../src/page.ts";
 import { createPlugin } from "../src/plugin.ts";
 
 const recipe = (title, more) => ({ _type: "recipeCard", title, ...more });
@@ -26,7 +26,7 @@ function site(entries, collections = [{ slug: "posts", ...field("portableText") 
 			return `https://example.com/${slug}/${id}?a=1&b=2`;
 		},
 	};
-	const open = async (input) => (await recipesPage({ input, content, storage: { ratings: { getMany: async (keys) => new Map(keys.filter((key) => votes[key]).map((key) => [key, votes[key]])) } }, schema: { listCollections: async () => collections } })).blocks.at(-1);
+	const open = async (input) => listRecipes({ input, content, storage: { ratings: { getMany: async (keys) => new Map(keys.filter((key) => votes[key]).map((key) => [key, votes[key]])) } }, schema: { listCollections: async () => collections } });
 	return { open, asked };
 }
 
@@ -35,18 +35,18 @@ test("lists every recipe and what it lacks", async () => {
 		{ posts: [entry("a", [recipe("Soup", { photo: "/a.jpg" }), recipe("")]), entry("b", [{ _type: "block" }]), entry("c", [recipe("Cake")], { status: "draft" }), entry("broken", [recipe("Pie")])], notes: [entry("n", [recipe("Hidden")])] },
 		[{ slug: "posts", ...field("portableText") }, { slug: "notes", ...field("string") }],
 	);
-	const table = await open({ type: "page_load", page: "/" });
-	assert.deepEqual(table.rows.map((row) => [row.recipe, row.entry, row.status, row.needed]), [
-		["Soup", "Post a", "published", "Nothing"],
+	const table = await open({});
+	assert.deepEqual(table.rows.map((row) => [row.recipe, row.entry, row.status, row.needed.join(", ")]), [
+		["Soup", "Post a", "published", ""],
 		["No title", "Post a", "published", "Title, Photo"],
 		["Cake", "Post c", "draft", "Photo"],
 		["Pie", "Post broken", "published", "Photo"],
 	]);
-	assert.deepEqual(table.rows[0].edit.target, { kind: "content", collection: "posts", id: "a", locale: "en" });
-	assert.equal(table.rows[0].test.target.url, "https://search.google.com/test/rich-results?url=https%3A%2F%2Fexample.com%2Fposts%2Fa%3Fa%3D1%26b%3D2");
-	assert.equal(table.rows[2].test, undefined);
-	assert.equal(table.rows[3].test, undefined);
-	assert.equal(table.next_cursor, undefined);
+	assert.deepEqual([table.rows[0].collection, table.rows[0].id, table.rows[0].locale], ["posts", "a", "en"]);
+	assert.equal(table.rows[0].test, "https://search.google.com/test/rich-results?url=https%3A%2F%2Fexample.com%2Fposts%2Fa%3Fa%3D1%26b%3D2");
+	assert.equal(table.rows[2].test, null);
+	assert.equal(table.rows[3].test, null);
+	assert.equal(table.next, null);
 	assert.deepEqual(asked, ["posts"]);
 });
 
@@ -56,7 +56,7 @@ test("a draft is read as it was last edited, a published entry as readers see it
 		undefined,
 		{ r1: { title: "New post", content: [recipe("New", { photo: "/a.jpg" })] }, r2: { title: "x", content: [recipe("Later")] }, r3: { title: "y", content: [] } },
 	);
-	assert.deepEqual((await open({ type: "page_load" })).rows.map((row) => [row.recipe, row.entry, row.needed]), [["New", "New post", "Nothing"], ["Old", "Post b", "Photo"], ["Live", "Post c", "Photo"]]);
+	assert.deepEqual((await open({})).rows.map((row) => [row.recipe, row.entry, row.needed.join(", ")]), [["New", "New post", ""], ["Old", "Post b", "Photo"], ["Live", "Post c", "Photo"]]);
 });
 
 test("many recipes come in parts, each one once", async () => {
@@ -64,12 +64,12 @@ test("many recipes come in parts, each one once", async () => {
 	const collections = ["posts", "pages", "empty"].map((slug) => ({ slug, ...field("portableText") }));
 	const { open } = site({ posts: many("p", 700), pages: many("q", 130) }, collections);
 	const seen = [];
-	let input = { type: "page_load" };
+	let input = {};
 	for (let i = 0; input && i < 100; i++) {
-		const { rows, next_cursor } = await open(input);
+		const { rows, next } = await open(input);
 		assert.ok(rows.length < 75);
 		seen.push(...rows.map((row) => row.recipe));
-		input = next_cursor && { type: "block_action", action_id: "more", value: { cursor: next_cursor } };
+		input = next && { from: next };
 	}
 	assert.equal(seen.length, 234 + 44);
 	assert.equal(new Set(seen).size, seen.length);
@@ -77,14 +77,14 @@ test("many recipes come in parts, each one once", async () => {
 
 test("an empty site, and requests that make no sense", async () => {
 	const { open } = site({});
-	assert.match((await open({ type: "page_load" })).empty_text, /No recipes yet/);
-	for (const input of [undefined, null, "", { type: "block_action" }, ...["x", "{}", "null", '{"collection":5}', '{"collection":"gone"}'].map((cursor) => ({ type: "block_action", value: { cursor } }))]) assert.deepEqual((await open(input)).rows, []);
+	assert.deepEqual(await open({}), { rows: [], next: null });
+	for (const input of [undefined, null, "", { from: null }, { from: "x" }, { from: {} }, { from: { collection: 5 } }, { from: { collection: "gone" } }]) assert.deepEqual((await open(input)).rows, []);
 	const { routes } = createPlugin();
-	assert.equal(routes.admin.permission, "content:read_drafts");
-	assert.ok(!routes.admin.public);
+	assert.equal(routes.recipes.permission, "content:read_drafts");
+	assert.ok(!routes.recipes.public);
 });
 
 test("shows the votes", async () => {
 	const { open } = site({ posts: [entry("a", [recipe("Soup", { _key: "k1" }), recipe("Cake", { _key: "k2" })])] }, undefined, undefined, { "posts/a": { recipes: { k1: { sum: 14, count: 3 } } } });
-	assert.deepEqual((await open({ type: "page_load", page: "/" })).rows.map((row) => row.rating), ["4.7 (3)", "None"]);
+	assert.deepEqual((await open({})).rows.map((row) => row.rating), ["4.7 (3)", "None"]);
 });

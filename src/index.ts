@@ -11,6 +11,7 @@ export default function recipeCard(): PluginDescriptor {
 		format: "native",
 		entrypoint: "emdash-plugin-recipe-card/plugin",
 		componentsEntry: "emdash-plugin-recipe-card/astro",
+		adminEntry: "emdash-plugin-recipe-card/admin",
 		options: {},
 	};
 }
