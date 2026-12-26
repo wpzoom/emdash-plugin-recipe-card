@@ -38,18 +38,18 @@ function StylePage() {
 	};
 	const typed = now?.accentColor.trim() ?? "";
 	const wrong = typed !== "" && !isColour(typed);
-	const changed = now && saved && (Object.keys(now) as Array<keyof Saved>).some((key) => now[key] !== saved[key]);
+	const changes = now && saved ? Object.fromEntries(Object.entries({ ...now, accentColor: typed }).filter(([key, value]) => value !== saved[key as keyof Saved])) : {};
+	const changed = Object.keys(changes).length > 0;
 	const save = async () => {
-		if (!now) return;
 		setBusy(true);
 		try {
-			const values = { ...now, accentColor: typed };
+			// Only what was changed here, so that a change made elsewhere in the meantime stays.
 			await parseApiResponse(
-				await apiFetch(SETTINGS, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values }) }),
+				await apiFetch(SETTINGS, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values: changes }) }),
 				"The settings could not be saved.",
 			);
-			setSaved(values);
-			setNow(values);
+			// What was picked while this was on its way is still in `now`, and not saved yet.
+			setSaved((before) => before && { ...before, ...changes });
 			setMessage("Saved");
 		} catch (problem) {
 			setMessage(reason(problem));
@@ -103,7 +103,7 @@ function StylePage() {
 						{busy ? "Saving" : "Save"}
 					</button>
 				)}
-				<span role="status">{message || (!mayChange ? "Only an administrator can save this." : changed ? "Not saved yet" : now ? "" : "Loading")}</span>
+				<span role="status">{(message === "Saved" && changed ? "" : message) || (!mayChange ? "Only an administrator can save this." : changed ? "Not saved yet" : now ? "" : "Loading")}</span>
 			</div>
 		</div>
 	);
@@ -140,11 +140,18 @@ function StylePanel({ editorDraft }: PanelProps) {
 		return () => clearInterval(timer);
 	}, [editorDraft]);
 
-	const choose = ({ field, index }: Found, style: string) => {
+	const choose = (recipe: Found, style: string) => {
 		const draft = editorDraft!.get();
-		const result = editorDraft!.patch([{ op: "set", field, value: withStyle(draft.fields[field], index, style) }], { expectedRevision: draft.revision });
-		if (result.ok) setRecipes(recipesIn(editorDraft!.get().fields));
-		setMessage(result.ok ? "Changed. Readers see it when the post is published." : "The style could not be changed. Try again.");
+		const value = withStyle(draft.fields[recipe.field], recipe, style);
+		const result = value ? editorDraft!.patch([{ op: "set", field: recipe.field, value }], { expectedRevision: draft.revision }) : null;
+		setRecipes(recipesIn(editorDraft!.get().fields));
+		setMessage(
+			result?.ok
+				? "Changed. Readers see it when the post is published."
+				: result?.code === "EDITOR_DRAFT_INVALID"
+					? "EmDash cannot change this text from here. Open the recipe in the text and choose the style in its form."
+					: "The text has just changed. Choose the style again.",
+		);
 	};
 
 	return (

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import card from "../astro/card.css";
 import styles from "../astro/styles.css";
-import { sample } from "./sample.ts";
+import { dress, SAMPLE } from "./sample.ts";
 
 /** The card is drawn as wide as on a page and made smaller, so its layout is the one readers see. */
 const WIDTH = 770;
@@ -16,10 +16,10 @@ const FRAME = `
 /** What a style looks like. In a shadow root, so the card's CSS and the admin's do not mix. */
 export function Preview({ style, saved }: { style: string; saved: Record<string, unknown> }) {
 	const host = useRef<HTMLSpanElement>(null);
-	const html = sample(style, saved);
+	const look = dress(style, saved);
 	useEffect(() => {
 		const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: "open" });
-		root.innerHTML = `<style>${card}${styles}${FRAME}</style><div class="page">${html}</div>`;
+		root.innerHTML = `<style>${card}${styles}${FRAME}</style><div class="page">${SAMPLE}</div>`;
 		host.current!.inert = true;
 		const page = root.querySelector<HTMLElement>(".page")!;
 		const fit = () => (page.style.transform = `scale(${host.current!.clientWidth / WIDTH})`);
@@ -27,6 +27,12 @@ export function Preview({ style, saved }: { style: string; saved: Record<string,
 		size.observe(host.current!);
 		fit();
 		return () => size.disconnect();
-	}, [html]);
+	}, []);
+	// Apart from the rest, because it runs at every step of the colour picker.
+	useEffect(() => {
+		const section = host.current!.shadowRoot!.querySelector("section")!;
+		section.className = look.class;
+		section.style.cssText = look.style;
+	}, [look.class, look.style]);
 	return <span ref={host} aria-hidden="true" />;
 }

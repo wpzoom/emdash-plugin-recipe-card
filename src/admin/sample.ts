@@ -7,11 +7,14 @@ const times = [["Prep time", "15 min"], ["Cook time", "50 min"], ["Servings", "6
 const ingredients = [["1 kg", " pumpkin, in wedges"], ["1", " large onion"], ["3 cloves", " garlic"], ["750 ml", " vegetable stock"], ["100 ml", " cream"]];
 const steps = ["Roast the pumpkin, onion and garlic until soft and brown at the edges.", "Put everything in a pot with the stock and simmer.", "Blend until smooth and stir in the cream."];
 
-/** `saved` holds the settings `accentColor` and `corners`. */
-export function sample(style: string, saved: Record<string, unknown>) {
+/** What the settings `accentColor` and `corners` in `saved` change on the card. */
+export function dress(style: string, saved: Record<string, unknown>) {
 	const { accent, radius } = look(saved, style);
 	const colours = accent ? `;--recipe-accent:${accent.color};--recipe-on-accent:${accent.text}` : "";
-	return `<section class="recipe-block recipe-block--${style}${accent ? " recipe-block--accent" : ""}" style="--_corner:${radius}${colours}">
+	return { class: `recipe-block recipe-block--${style}${accent ? " recipe-block--accent" : ""}`, style: `--_corner:${radius}${colours}` };
+}
+
+export const SAMPLE = `<section>
 	<div class="recipe-block__top">
 		<div class="recipe-block__photo"><img src="${photo}" alt=""></div>
 		<div class="recipe-block__intro">
@@ -38,4 +41,3 @@ export function sample(style: string, saved: Record<string, unknown>) {
 		</div>
 	</div>
 </section>`;
-}
