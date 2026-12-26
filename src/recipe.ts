@@ -68,7 +68,7 @@ const minutes = (value: unknown) => {
 /** Photos come from the media library ("/...") or the web. */
 const photo = (value: unknown) => {
 	const url = text(value);
-	return /^(https?:\/\/|\/(?![/\\]))[^\s\\]+$/i.test(url) ? url : "";
+	return /^(https?:\/\/|\/(?![/\\]))[^\s\\]+$/i.test(url) && URL.canParse(url, "https://site.example") ? url : "";
 };
 
 /** Lists are often pasted with their bullets and numbers. */

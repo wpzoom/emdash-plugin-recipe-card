@@ -104,7 +104,7 @@ test("a heading holds until the next one", async () => {
 test("a photo is a web address or a file of the site", () => {
 	const photo = (value) => readRecipe({ photo: value }).photo;
 	for (const good of ["/a.jpg", "https://a.example/b.jpg?w=1", "http://a.example/b.jpg"]) assert.equal(photo(good), good);
-	for (const bad of ["javascript:alert(1)", "data:image/svg+xml,x", "//evil.example/a.jpg", "/\\evil.example/a.jpg", "a.jpg", "https://a b", { src: "/a.jpg" }]) assert.equal(photo(bad), "", String(bad));
+	for (const bad of ["javascript:alert(1)", "data:image/svg+xml,x", "//evil.example/a.jpg", "/\\evil.example/a.jpg", "a.jpg", "https://a b", "https://%", { src: "/a.jpg" }]) assert.equal(photo(bad), "", String(bad));
 	assert.deepEqual(readRecipe({ steps: [{ photo: "/a.jpg" }] }).steps, [{ heading: "", items: [{ text: "", photo: "/a.jpg" }] }]);
 });
 
@@ -216,6 +216,8 @@ test("the plugin adds the data to pages with a recipe only", async () => {
 	assert.equal(one.graph.datePublished, "2026-01-02T00:00:00.000Z");
 	// No image service here, so the photo's own address on the site's public domain.
 	assert.deepEqual(one.graph.image, ["https://example.com/_emdash/api/media/file/cake.jpg"]);
+	const other = "https://other.example/_emdash/api/media/file/a.jpg";
+	assert.deepEqual((await run({ content: [{ ...full, photo: other }] }))[0].graph.image, [other]);
 	assert.equal((await run({ content: [full] }, { articleMeta: { author: "Bo" } }))[0].graph.author.name, "Bo");
 	assert.equal((await run({ content: [full, full] })).length, 2);
 	assert.deepEqual(await run({ content: [{ ...full, photo: "" }] }), []);

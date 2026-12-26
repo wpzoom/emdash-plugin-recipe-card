@@ -7,7 +7,9 @@ import { BLOCK, findRecipes, IMAGE_WIDTH, LABELS, readRecipe, recipeData, stampV
  * Uploaded files live under /_emdash/, which EmDash's robots.txt closes, so this asks for the site's resized copy instead.
  */
 async function imageFor(photo: string, height: number, siteUrl: string) {
-	const src = new URL(photo, siteUrl).href;
+	const { href: src, origin: host, pathname } = new URL(photo, siteUrl);
+	// The image endpoint looks up media files in this site's own storage, whatever site the address names.
+	if (host !== siteUrl && pathname.startsWith("/_emdash/")) return src;
 	try {
 		// Not getImage: for a page that is built ahead it fetches the photo from the live site, and a failure stops the build.
 		const { getConfiguredImageService, imageConfig } = await import("astro:assets");

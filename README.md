@@ -46,7 +46,7 @@ Restart or deploy the site.
 ## Writing a recipe
 
 - **Ingredients**: one per line. A line that ends with a colon becomes a heading.
-- **Steps**: add one at a time, or paste them all into one step. Every line becomes a step, and numbers in front are removed.
+- **Steps**: add one at a time, or paste them all into one step. Every line becomes a step, and numbers in front are removed. A step with only a photo gets no number.
 - **Photo**: Google shows recipes only with a photo. Without a title and a photo the card still works, but no recipe data is added. A photo at least 1200 pixels wide is best.
 - **Total time**: fill it in when the recipe needs resting or cooling. It is not calculated from the other two.
 

@@ -12,7 +12,11 @@ const recipe = readRecipe(node);
 if (isEmpty(recipe)) return;
 
 const words = labels(await getPluginSettings("recipes"));
-const time = (minutes: number) => minutes && duration(minutes, Astro.currentLocale);
+// Without a language Intl takes the server's.
+const time = (minutes: number) => minutes && duration(minutes, Astro.currentLocale ?? "en");
+// A step with only a photo is not numbered.
+let number = 0;
+const steps = recipe.steps.map(({ heading, items }) => ({ heading, items: items.map((step) => ({ ...step, number: step.text ? ++number : number })) }));
 const facts = [
 	[words.prepTimeLabel, time(recipe.prepTime)],
 	[words.cookTimeLabel, time(recipe.cookTime)],
@@ -61,13 +65,13 @@ const facts = [
 			{recipe.steps.length > 0 && (
 				<div class="recipe-block__steps">
 					<h3 class="recipe-block__heading">{words.stepsLabel}</h3>
-					{recipe.steps.map((group, i) => (
+					{steps.map((group) => (
 						<>
 							{group.heading && <h4 class="recipe-block__group">{group.heading}</h4>}
 							{group.items.length > 0 && (
-								<ol start={recipe.steps.slice(0, i).flatMap((before) => before.items).length + 1}>
+								<ol>
 									{group.items.map((step) => (
-										<li>
+										<li value={step.number} class:list={{ "recipe-block__picture": !step.text }}>
 											{step.text}
 											{step.photo && <Image image={step.photo} alt="" width={440} height={330} sizes="(min-width: 700px) 440px, 100vw" />}
 										</li>
@@ -95,7 +99,10 @@ const facts = [
 {/* Fonts and colours are the site's. Two classes each, so the site's own rules for lists, headings and images in text do not get in. */}
 <style is:global>
 	.recipe-block {
+		/* The width is needed: with container-type the content no longer gives the card one. */
 		container-type: inline-size;
+		box-sizing: border-box;
+		width: 100%;
 		margin: 2em 0;
 		padding: clamp(18px, 4%, 32px);
 		border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
@@ -125,6 +132,7 @@ const facts = [
 	.recipe-block :is(.recipe-block__ingredients, .recipe-block__steps) li { margin: 0 0 6px; padding: 0; line-height: 1.5; }
 	.recipe-block .recipe-block__steps li { margin-bottom: 14px; padding-inline-start: 4px; }
 	.recipe-block .recipe-block__steps li::marker { font-weight: 600; }
+	.recipe-block .recipe-block__steps .recipe-block__picture { list-style: none; }
 	.recipe-block .recipe-block__steps img { display: block; width: 100%; max-width: 440px; height: auto; margin: 10px 0 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
 	.recipe-block .recipe-block__notes { margin: 28px 0 0; }
 	.recipe-block .recipe-block__notes p { margin: 0 0 8px; }
@@ -142,7 +150,7 @@ const facts = [
 		.recipe-block .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr) 30%; gap: 24px; }
 		.recipe-block .recipe-block__photo { order: 1; }
 		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 28px; }
-		.recipe-block :is(.recipe-block__print, .recipe-block__steps img) { display: none; }
+		.recipe-block :is(.recipe-block__print, .recipe-block__steps img, .recipe-block__picture) { display: none; }
 		.recipe-block li { break-inside: avoid; }
 		.recipe-block :is(.recipe-block__heading, .recipe-block__group) { break-after: avoid; }
 
