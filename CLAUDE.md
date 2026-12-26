@@ -9,6 +9,7 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - After installing a new file with the same version number, uninstall first, or npm keeps the old one. Restart the site.
 - Astro needs the Node version in `.nvmrc`.
 - Check in the test site: add and edit a recipe in the admin, the card at desktop, 390 and 320 px, the print button, and the JSON-LD in the page source. Also run `astro build`, with one page that has `prerender = true`.
+- For Cloudflare: `npm create emdash@latest cf-site -- --template cloudflare:blog --pm npm --yes`. Set the site up in `astro dev`, where the local login works, then run `astro build` and `astro preview` on the same port, because EmDash saves the address. Both run in the Workers runtime with a local D1 and R2. No Cloudflare account needed. 0.1.0 passed on 2026-12-26.
 
 ## How it is put together
 

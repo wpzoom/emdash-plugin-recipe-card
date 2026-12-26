@@ -75,7 +75,7 @@ EmDash's one-click registry takes sandboxed plugins only, and those cannot bring
 
 ## Good to know
 
-- Tested on Node.js with SQLite. Not tested on Cloudflare Workers yet.
+- Tested on Node.js with SQLite, and in the Cloudflare Workers runtime with D1 and R2 on our own computer. Not tested on a live Cloudflare site yet.
 - EmDash's media library does not count photos inside plugin blocks as used. Check your recipes before you delete a photo.
 - Good recipe data does not promise a recipe result in Google. Check a page with the [Rich Results Test](https://search.google.com/test/rich-results).
 
