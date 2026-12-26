@@ -205,6 +205,9 @@ function video(address: unknown, date: unknown): Recipe["video"] {
 const BULLET = /^(?:[-*•▢☐◦‣·]|\[[ x]?\])\s+/i;
 const NUMBER = /^(?:step\s+\d{1,2}\s*[:.)]|\d{1,2}[.)])\s+/i;
 
+/** "[timer 25 min]" on a line of its own, below the step it is for. */
+const MARKS_ALONE = /\s*[\n\r\u2028\u2029]\s*((?:\[\s*(?:timer|clip|video)\b[^\]\n\r]*\][^\S\n\r]*)+)(?=[\n\r\u2028\u2029]|$)/giu;
+
 const filled = (group: { heading: string; items: unknown[] }) => group.heading || group.items.length;
 
 export function readRecipe(saved: unknown): Recipe {
@@ -223,7 +226,7 @@ export function readRecipe(saved: unknown): Recipe {
 	const steps: Recipe["steps"] = [];
 	for (const row of Array.isArray(block.steps) ? block.steps : []) {
 		if (!isObject(row)) continue;
-		const added = lines(row.text).map((entry) => ({ ...readMarks(entry.replace(BULLET, "").replace(NUMBER, "")), photo: "" }));
+		const added = lines(text(row.text).replace(MARKS_ALONE, " $1")).map((entry) => ({ ...readMarks(entry.replace(BULLET, "").replace(NUMBER, "")), photo: "" }));
 		const heading = line(row.heading).replace(/[:：]$/, "");
 		if (heading || !steps.length) steps.push({ heading, items: [] });
 		const picture = photo(row.photo);
@@ -526,8 +529,8 @@ export function shopLink(link: string, tag: string) {
 	return url.href;
 }
 
-/** Whether the owner earns from it, so the card has to say so. The short links are made for partners only. */
-export const isPartnerLink = (link: string) => isAmazon(link) && (/^https?:\/\/(?:amzn\.to|a\.co)\//i.test(link) || new URL(link).searchParams.has("tag"));
+/** Whether the owner earns from it, so the card has to say so. Amazon makes amzn.to links for partners only, and a.co links for everybody. */
+export const isPartnerLink = (link: string) => isAmazon(link) && (/^https?:\/\/amzn\.to\//i.test(link) || new URL(link).searchParams.has("tag"));
 
 /** The card's own words. Each can be changed on the plugin's settings page, for sites in other languages. */
 export const LABELS = {

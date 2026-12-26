@@ -177,6 +177,8 @@ test("a photo is a web address or a file of the site", () => {
 	const photo = (value) => readRecipe({ photo: value }).photo;
 	for (const good of ["/a.jpg", "https://a.example/b.jpg?w=1", "http://a.example/b.jpg"]) assert.equal(photo(good), good);
 	for (const bad of ["javascript:alert(1)", "data:image/svg+xml,x", "//evil.example/a.jpg", "/\\evil.example/a.jpg", "a.jpg", "https://a b", "https://%", { src: "/a.jpg" }]) assert.equal(photo(bad), "", String(bad));
+	const marks = readRecipe({ steps: [{ text: "Bake 20 minutes.\n[timer 25 min]\n\n  [clip 0:10] [timer 5 min]\r\nCool." }, { text: "[clip 0:30]", photo: "/a.jpg" }] }).steps[0].items;
+	assert.deepEqual(marks.map(({ text, timers, clip }) => [text, timers.map(({ seconds }) => seconds), clip?.start]), [["Bake 20 minutes.", [1500, 300], 10], ["Cool.", [], undefined], ["", [], 30]]);
 	assert.deepEqual(readRecipe({ steps: [{ photo: "/a.jpg" }] }).steps, [{ heading: "", items: [step("", "/a.jpg")] }]);
 });
 
@@ -222,7 +224,7 @@ test("links to shops", () => {
 	assert.equal(shopLink("https://www.amazon.com/dp/B1?x=1", "me-20"), "https://www.amazon.com/dp/B1?x=1&tag=me-20");
 	for (const same of ["https://amzn.to/abc", "https://www.amazon.de/dp/B?tag=other", "https://amazon.example.com/", "https://notamazon.com/"]) assert.equal(shopLink(same, "me-20"), same);
 	assert.equal(shopLink("https://www.amazon.com/dp/B1", ""), "https://www.amazon.com/dp/B1");
-	assert.deepEqual(["https://amzn.to/abc", "https://www.amazon.de/dp/B?tag=o", "https://www.amazon.de/dp/B", "https://example.com/?tag=o"].map(isPartnerLink), [true, true, false, false]);
+	assert.deepEqual(["https://amzn.to/abc", "https://www.amazon.de/dp/B?tag=o", "https://www.amazon.de/dp/B", "https://a.co/d/abc", "https://example.com/?tag=o"].map(isPartnerLink), [true, true, false, false, false]);
 });
 
 test("recipe data for search engines", async () => {

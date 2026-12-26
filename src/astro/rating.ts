@@ -1,14 +1,11 @@
 /** Star ratings. The page's meta tag says which entry they belong to; where it is missing, as on a page with many posts, there are no stars. */
-import { ENTRY_TAG } from "../recipe.ts";
-import { keep, language, load, onClick, onPage, recipeOf, words } from "./card.ts";
+import { entry, idOf, keep, language, load, onClick, onPage, recipeOf, words } from "./card.ts";
 
 const API = "/_emdash/api/plugins/recipe-card";
 interface Rating {
 	value: number;
 	count: number;
 }
-
-const entry = () => document.querySelector<HTMLMetaElement>(`meta[name="${ENTRY_TAG}"]`)?.content;
 
 async function ask<T>(address: string, options?: RequestInit): Promise<T> {
 	const answer = await fetch(`${API}/${address}`, options);
@@ -42,19 +39,20 @@ onPage(async () => {
 		return boxes.forEach((box) => (box.hidden = true));
 	}
 	for (const box of boxes) {
-		shown.set(box, ratings[recipeOf(box)] ?? null);
-		show(box, ratings[recipeOf(box)] ?? null);
+		const rating = ratings[idOf(box)] ?? null;
+		shown.set(box, rating);
+		show(box, rating);
 	}
 });
 
 onClick(".recipe-block__rating button", async (star) => {
 	const box = star.closest<HTMLElement>(".recipe-block__rating")!;
-	const recipe = recipeOf(box);
+	const recipe = idOf(box);
 	const buttons = box.querySelectorAll("button");
 	buttons.forEach((button) => (button.disabled = true));
 	try {
 		const rating = await ask<Rating>("vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: entry(), recipe, stars: Number(star.value) }) });
-		keep("local", `voted:${recipe}`, Number(star.value));
+		keep("local", `voted:${recipeOf(box)}`, Number(star.value));
 		shown.set(box, rating);
 		show(box, rating, words(box).thanks);
 		buttons.forEach((button) => (button.disabled = true));

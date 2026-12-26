@@ -6,6 +6,10 @@ const SECONDS = "secs?|seconds?|sek|sekunden?|secondes?|segundos?|second[io]|sec
 const NUMBER = "\\d{1,2}\\s+[13]/[24]|[13]/[24]|\\d{1,3}(?:[.,]\\d)?|\\d{0,2}\\s?[½¼¾]";
 const PART: Record<string, number> = { "½": 0.5, "¼": 0.25, "¾": 0.75 };
 
+/** "1h30", as people write it in French. */
+const SHORT = /(?<![\d.,/⁄:\p{L}])(\d{1,2})\s?h\s?([0-5]\d)(?![\d\p{L}]|\s*(?:min|m)(?!\p{L}))/giu;
+const inWords = (text: string) => text.replace(SHORT, "$1 h $2 min");
+
 /** "40 minutes", "2 to 3 minutes", "1 hour and 30 minutes". Not "every 10 minutes" and not "10 minutes ago". */
 const TIME = new RegExp(
 	`(?<![\\d.,/⁄:\\p{L}])(${NUMBER})(?:\\s*(?:-|–|—|to|or|bis|oder|à|ou|a|o|sau|până la|tot)\\s*(?:${NUMBER}))?[\\s-]*(?:de\\s+)?(?:(${HOURS})|(${MINUTES})|(${SECONDS}))(?!\\p{L})(?:\\.?\\s*(?:and|und|et|y|e|și|en)?\\s*(\\d{1,2})\\s*(?:${MINUTES})(?!\\p{L}))?`,
@@ -23,7 +27,8 @@ const number = (text: string) => {
 const allowed = (seconds: number) => (seconds >= 1 && seconds <= LONGEST ? Math.round(seconds) : 0);
 
 /** The times in a sentence in seconds, each once and three at most. Of "2 to 3 minutes" it is the 2: a cook looks early. */
-export function timesIn(text: string): number[] {
+export function timesIn(sentence: string): number[] {
+	const text = inWords(sentence);
 	const found = new Set<number>();
 	for (const match of text.matchAll(TIME)) {
 		if (REPEATED.test(text.slice(0, match.index))) continue;
@@ -38,7 +43,7 @@ export function timesIn(text: string): number[] {
 export function timerLength(text: string): number {
 	if (/^\d{1,4}$/.test(text)) return allowed(Number(text) * 60);
 	const [, hours, minutes, seconds] =
-		new RegExp(`^(?:(${NUMBER})\\s*(?:${HOURS}))?\\s*(?:(${NUMBER})\\s*(?:m|${MINUTES}))?\\s*(?:(${NUMBER})\\s*(?:s|${SECONDS}))?$`, "iu").exec(text.trim()) ?? [];
+		new RegExp(`^(?:(${NUMBER})\\s*(?:${HOURS}))?\\s*(?:(${NUMBER})\\s*(?:m|${MINUTES}))?\\s*(?:(${NUMBER})\\s*(?:s|${SECONDS}))?$`, "iu").exec(inWords(text.trim())) ?? [];
 	return allowed([hours, minutes, seconds].reduce((sum, part, i) => sum + (part ? number(part) * [3600, 60, 1][i]! : 0), 0));
 }
 

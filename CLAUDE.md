@@ -53,7 +53,7 @@ These are in the content of every site that uses the plugin. Do not rename them.
 | Block type `recipeCard` | Says what it is, and leaves `recipe` free for a content type. |
 | `dataVersion: 1` | Added on every save. Raise it only when old data has to be read differently, and keep reading the old one in `readRecipe`. |
 | Block type `recipeJump` | The "Jump to recipe" link. Its field is `label`. |
-| The block's `_key` | EmDash's own. Votes and ticks are stored under it. |
+| The block's `_key` | EmDash's own. Votes and ticks are stored under the entry and this key, because a duplicated post keeps its keys. |
 | Storage `ratings`, key `posts/<id>` | `recipes`: sum and count for each block key. `today`: scrambled addresses for the daily limit. |
 | Routes `ratings` and `vote`, meta tag `recipe-card-entry` | Cached pages keep using them. |
 | `title`, `photo`, `summary`, `servings`, `notes`, `difficulty`, `course`, `cuisine`, `keywords` | Plain words, the same as in the form. `servings` is text, so "12 cookies" works. |

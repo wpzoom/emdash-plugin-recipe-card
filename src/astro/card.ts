@@ -1,4 +1,6 @@
 /** What the card's scripts share. */
+import { ENTRY_TAG } from "../recipe.ts";
+
 export const CARD = ".recipe-block";
 
 /** Runs now and after each change of page on a site that does not reload, so `run` has to bear being called twice. */
@@ -25,8 +27,14 @@ export const words = (card: Element | null) => JSON.parse(card?.closest<HTMLElem
 /** The language of the page around an element. */
 export const language = (element: Element) => element.closest<HTMLElement>("[lang]")?.lang || undefined;
 
-/** Which recipe a card, or the window for cooking it, is about. */
-export const recipeOf = (element: Element) => element.closest<HTMLElement>("[data-recipe]")?.dataset.recipe || location.pathname;
+/** The entry the page is about, as in the votes: "posts/01ABC". */
+export const entry = () => document.querySelector<HTMLMetaElement>(`meta[name="${ENTRY_TAG}"]`)?.content;
+
+/** The recipe's own id, which a copy of the post has too. */
+export const idOf = (element: Element) => element.closest<HTMLElement>("[data-recipe]")?.dataset.recipe ?? "";
+
+/** Which recipe a card, or the window for cooking it, is about: the name for what the browser keeps. */
+export const recipeOf = (element: Element) => `${entry() ?? location.pathname} ${idOf(element)}`;
 
 // A browser can refuse to keep anything, for example in a private window.
 export function load<T>(kind: "local" | "session", key: string): T | null {

@@ -35,6 +35,9 @@
 	.recipe-block.recipe-block .recipe-block__number > span::before { display: none !important; }
 	.recipe-block.recipe-block .recipe-block__actions { margin: 2px 0 0; }
 	.recipe-block.recipe-block .recipe-block__timer { gap: 5px; padding: 0; border: 0; background: none; font-weight: 600; }
+	/* The time of the step, not what is left of it. */
+	.recipe-block .recipe-block__timer[data-usual] > span { display: none; }
+	.recipe-block .recipe-block__timer[data-usual]::after { content: attr(data-usual); }
 	.recipe-block.recipe-block .recipe-block__timer .recipe-icon { width: 13px; height: 13px; }
 	.recipe-block li { break-inside: avoid; }
 	.recipe-block :is(.recipe-block__row, .recipe-block__heading, .recipe-block__group) { break-after: avoid; }

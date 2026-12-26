@@ -1,6 +1,6 @@
 /** The steps one by one, in large letters, with the screen kept on. Made from what is on the card when the reader opens it. */
 import { keepAwake } from "./awake.ts";
-import { CARD, make, makeButton, onClick, recipeOf, words } from "./card.ts";
+import { CARD, idOf, make, makeButton, onClick, recipeOf, words } from "./card.ts";
 import { icon } from "./icons.ts";
 import { tick } from "./ticks.ts";
 import { refreshTimers } from "./timers.ts";
@@ -23,7 +23,7 @@ function open(card: HTMLElement) {
 
 	const dialog = make("dialog", "recipe-cook", make("div", "recipe-cook__head", make("p", "recipe-cook__name", name), close), bar);
 	dialog.setAttribute("aria-label", name || word.step);
-	dialog.dataset.recipe = recipe;
+	dialog.dataset.recipe = idOf(card);
 	dialog.dataset.words = card.dataset.words;
 	dialog.lang = card.closest<HTMLElement>("[lang]")?.lang ?? "";
 	for (const property of ["--recipe-accent", "--recipe-on-accent"]) dialog.style.setProperty(property, getComputedStyle(card).getPropertyValue(property));

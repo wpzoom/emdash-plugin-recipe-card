@@ -17,6 +17,8 @@ async function addCode(card: HTMLElement) {
 	const code = make("div", "recipe-block__scan");
 	code.innerHTML = renderSVG(address, { border: 0 });
 	code.append(make("p", "", words(card).scan, document.createElement("br"), address.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "")));
+	// Two quick clicks make two.
+	card.querySelector(".recipe-block__scan")?.remove();
 	card.append(code);
 }
 

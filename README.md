@@ -11,7 +11,7 @@ Needs EmDash 1.8 or newer.
 - Change the servings, and the amounts in the ingredients change along.
 - Tick off ingredients and steps. The ticks are still there after a reload.
 - **Start cooking** shows one step at a time on the whole screen, in large type, with the ingredients beside it.
-- Timers for the times in the steps. Several can run at once, and they go on when the reader opens another page of the site.
+- Timers for the times in the steps. Several can run at once, and they go on after a reload or on another recipe.
 - Watch a single step in the recipe's video.
 - Rate the recipe with stars.
 - Copy the ingredients as a shopping list.
@@ -94,7 +94,8 @@ A time in a step, such as "Bake for 25 minutes", becomes a timer by itself. This
 
 ## Votes
 
-- One vote per browser. A shared address can vote five times a day on a recipe.
+- One vote per browser, and five a day from one address on a recipe.
+- The limit per address works on Cloudflare. On your own server EmDash has to know which header holds the visitor's address: set `trustedProxyHeaders` in `emdash()`, for example `["x-real-ip"]`, if your proxy sets that header itself. Without it anyone with a script can vote as often as they like.
 - The plugin stores the number of votes and stars. For the limit of five it also keeps a scrambled form of each voter's address, which the first vote on a later day replaces.
 - Votes stay when a post goes to the trash, and are removed when it is deleted for good.
 - Votes belong to the recipe block. If you delete the block and add a new one, it starts at zero.
@@ -151,7 +152,7 @@ The card connects to no other service, except for a recipe with a video: that lo
 ## Good to know
 
 - Tested on Node.js with SQLite, and in the Cloudflare Workers runtime with D1 and R2 on our own computer. Not tested on a live Cloudflare site yet.
-- A timer rings only while a page of the site is open in the browser. On a phone, keep the screen on.
+- A timer rings only while a page with a recipe is open in the browser. On a phone, keep the screen on.
 - On a page built ahead of time or kept in a cache, the stars on the card are current, but Google sees the votes from when the page was made.
 - EmDash's media library does not count photos inside plugin blocks as used. Check your recipes before you delete a photo.
 - The Recipes page is for everyone who can read drafts. The settings are for administrators.

@@ -7,7 +7,7 @@ interface Player {
 	/** Whether it has answered, so it can be asked things. */
 	ready: boolean;
 	/** Where to stop, after "Watch this step". */
-	stop: number | null;
+	stop: { from: number; to: number; begun: boolean } | null;
 	playing: boolean;
 }
 const PLAYING = "recipe-block__playing";
@@ -44,9 +44,15 @@ function mark(frame: HTMLIFrameElement, time: number | null) {
 function heard(known: Player, time: number) {
 	known.ready = true;
 	mark(known.frame, known.playing ? time : null);
-	if (known.stop !== null && known.playing && time >= known.stop) {
+	const { stop } = known;
+	if (!stop || !known.playing) return;
+	if (time < stop.to) {
+		// Until the jump is done, the player still tells the time from before it.
+		if (time >= stop.from - 1) stop.begun = true;
+	} else if (stop.begun) {
 		known.stop = null;
-		command(known.frame, "pause");
+		// Much later means that the reader went on to another part.
+		if (time < stop.to + 2) command(known.frame, "pause");
 	}
 }
 
@@ -79,7 +85,7 @@ window.addEventListener("message", ({ source, data, origin }) => {
 
 function start(frame: HTMLIFrameElement, from: number, to: number | null) {
 	const known = player(frame);
-	known.stop = to;
+	known.stop = to === null ? null : { from, to, begun: false };
 	if (known.ready) {
 		command(frame, "seek", from);
 		command(frame, "play");

@@ -21,7 +21,11 @@ const FORGOTTEN = 3 * 3600 * 1000;
 let timers: Running[] = [];
 let ticking: ReturnType<typeof setInterval> | undefined;
 let sound: AudioContext | undefined;
+/** The page's own title, and the one that was written over it. */
 let title = "";
+let written = "";
+/** Browsers slow down what repeats in a tab nobody looks at, but not something that is set once. */
+const alarms = new Map<string, ReturnType<typeof setTimeout>>();
 
 const left = (timer: Running) => (timer.end === null ? timer.left : Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)));
 const read = () => {
@@ -110,12 +114,20 @@ function draw() {
 		}
 	}
 	const over = timers.find((timer) => !left(timer));
-	if (over && !title) title = document.title;
-	if (over) document.title = `${over.words.done}: ${over.name}`;
-	else if (title) {
-		document.title = title;
-		title = "";
+	if (over) {
+		if (document.title !== written) title = document.title;
+		document.title = `${over.words.done}: ${over.name}`;
+		written = document.title;
+	} else if (written) {
+		if (document.title === written) document.title = title;
+		written = "";
 	}
+}
+
+function setAlarms() {
+	alarms.forEach(clearTimeout);
+	alarms.clear();
+	for (const { key, end } of timers) if (end !== null && end > Date.now()) alarms.set(key, setTimeout(run, end - Date.now() + 20));
 }
 
 function run() {
@@ -134,6 +146,7 @@ function change(action: () => void) {
 	read();
 	action();
 	write();
+	setAlarms();
 	run();
 }
 const stop = (key: string) => change(() => (timers = timers.filter((timer) => timer.key !== key)));
@@ -150,21 +163,28 @@ const pause = (key: string) =>
 export const refreshTimers = run;
 
 onPage(() => {
-	title = "";
 	read();
+	setAlarms();
 	run();
 });
 window.addEventListener("storage", ({ key }) => {
 	if (key && key !== "recipe-card:timers") return;
 	read();
+	setAlarms();
 	run();
 });
+
+/** Browsers let a page make a sound only after a click or a key. */
+function allowSound() {
+	if (!("AudioContext" in window)) return;
+	sound ??= new AudioContext();
+	if (sound.state !== "running") void sound.resume();
+}
+// Also for a timer that was started before the page was loaded again.
+for (const kind of ["click", "keydown"]) document.addEventListener(kind, () => timers.length && allowSound());
+
 onClick(BUTTON, (button) => {
-	// Browsers let a page make a sound only after a click.
-	if ("AudioContext" in window) {
-		sound ??= new AudioContext();
-		void sound.resume();
-	}
+	allowSound();
 	const key = keyOf(button);
 	const timer = timers.find((one) => one.key === key);
 	if (timer) return left(timer) ? pause(key) : stop(key);

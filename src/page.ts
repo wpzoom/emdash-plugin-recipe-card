@@ -60,12 +60,13 @@ export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | 
 		} while (cursor);
 	}
 
+	// One question for all of them, so before the many that follow.
+	const votes = entries.length ? await ctx.storage.ratings!.getMany(entries.map(({ collection, item }) => entryKey(collection, item.id))).catch(() => null) : null;
 	// Last, because Cloudflare's free plan allows few questions to the database. One that is refused here costs a detail, not the page.
 	const drafts = await Promise.all(entries.map(({ collection, item, draft }) => (draft ? ctx.content!.getRevision?.(collection, item.id, draft).catch(() => null) : null)));
 	const listed = entries.map((entry, i) => ({ ...entry, data: drafts[i]?.data ?? entry.item.data })).filter(({ data }) => findRecipes(data).length);
 	// Only a published page has an address that Google can open.
 	const addresses = await Promise.all(listed.map(({ collection, item }) => (item.status === "published" ? ctx.content!.getPublicUrl?.(collection, item.id).catch(() => null) : null)));
-	const votes = listed.length ? await ctx.storage.ratings!.getMany(listed.map(({ collection, item }) => entryKey(collection, item.id))).catch(() => null) : null;
 	const rows = listed.flatMap(({ collection, titleField, item: { id, slug, status, locale }, data }, i) => {
 		const address = addresses[i];
 		const entry = String(data[titleField ?? "title"] ?? data.title ?? data.name ?? slug ?? id);
@@ -79,7 +80,7 @@ export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | 
 				status,
 				needed: needed.join(", ") || "Nothing",
 				useful: useful.join(", ") || "Nothing",
-				rating: rating ? `${rating.value} (${rating.count})` : "None",
+				rating: rating ? `${rating.value} (${rating.count})` : votes ? "None" : "Not known",
 				edit: { type: "link", label: "Edit", target: { kind: "content", collection, id, ...(locale && { locale }) } },
 				...(address &&
 					!/^https?:\/\/(?:localhost|127\.|\[::1\])/.test(address) && {
