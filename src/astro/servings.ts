@@ -1,6 +1,8 @@
-/** Changes the amounts on a card when a reader changes the number of servings. */
-import { scale, servingsAfter } from "../amounts.ts";
+/** Changes the amounts on a card when a reader changes the number of servings. The number stays until the browser is closed. */
+import { countServings, scale, servingsAfter, splitAmount } from "../amounts.ts";
+import { CARD, keep, language, load, onClick, onPage, recipeOf } from "./card.ts";
 
+const COUNT = ".recipe-block__count input";
 /** What was in the page before anything changed, so amounts are never worked out from rounded ones. */
 const originals = new WeakMap<Element, string>();
 const original = (element: Element) => {
@@ -9,22 +11,39 @@ const original = (element: Element) => {
 };
 
 function change(input: HTMLInputElement, count: number) {
-	const card = input.closest(".recipe-block");
+	const card = input.closest<HTMLElement>(CARD);
 	const factor = count / Number(input.defaultValue);
 	if (!card || !(factor > 0)) return;
-	const locale = card.closest<HTMLElement>("[lang]")?.lang || undefined;
-	for (const item of card.querySelectorAll(".recipe-block__item")) item.textContent = scale(original(item), factor, locale);
-	const after = card.querySelector(".recipe-block__after");
-	if (after) after.textContent = servingsAfter(original(after), factor);
+	const locale = language(card);
+	for (const item of card.querySelectorAll(".recipe-block__item")) {
+		const [amount, rest] = splitAmount(scale(original(item), factor, locale));
+		const strong = document.createElement("strong");
+		strong.textContent = amount;
+		item.replaceChildren(...(amount ? [strong] : []), rest);
+	}
+	const total = card.querySelector(".recipe-block__servings");
+	const parts = total && countServings(original(total));
+	if (parts) total.textContent = `${parts.before}${count}${servingsAfter(parts.after, factor)}`;
+	const badge = card.querySelector<HTMLElement>(".recipe-block__factor");
+	if (badge) {
+		badge.hidden = factor === 1;
+		badge.textContent = `×${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(factor)}`;
+	}
+	keep("session", `servings:${recipeOf(card)}`, factor === 1 ? null : count);
 }
 
-const isCount = (target: EventTarget | null): target is HTMLInputElement => target instanceof HTMLInputElement && target.matches(".recipe-block__count input");
+const isCount = (target: EventTarget | null): target is HTMLInputElement => target instanceof HTMLInputElement && target.matches(COUNT);
 
-// On the document, so it goes on working when a site changes pages without reloading.
-document.addEventListener("click", (event) => {
-	const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>(".recipe-block__count button");
-	const input = button && button.parentElement?.querySelector("input");
-	if (!input) return;
+onPage(() => {
+	for (const input of document.querySelectorAll<HTMLInputElement>(COUNT)) {
+		const count = load<number>("session", `servings:${recipeOf(input)}`);
+		if (typeof count !== "number" || !(count >= 1 && count <= Number(input.max))) continue;
+		input.value = String(Math.round(count));
+		change(input, Math.round(count));
+	}
+});
+onClick(".recipe-block__count button", (button) => {
+	const input = button.parentElement!.querySelector("input")!;
 	const now = input.validity.valid && input.value ? Number(input.value) : Number(input.defaultValue);
 	input.value = String(Math.min(Number(input.max), Math.max(1, now + Number(button.value))));
 	change(input, Number(input.value));

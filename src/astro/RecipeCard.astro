@@ -1,8 +1,14 @@
 ---
 import { getPluginSettings } from "emdash";
 import { Image } from "emdash/ui";
-import { countServings, decimal, scales } from "../amounts.ts";
-import { duration, isEmpty, labels, look, NUTRIENTS, readRecipe, type SavedRecipe } from "../recipe.ts";
+import { countServings, decimal, scales, splitAmount } from "../amounts.ts";
+import { duration, isEmpty, isPartnerLink, labels, look, NETWORKS, NUTRIENTS, readRecipe, shopLink, type SavedRecipe } from "../recipe.ts";
+import Icon from "./Icon.astro";
+import { firstOnPage } from "./first.ts";
+import type { Words } from "./card.ts";
+import "./card.css";
+import "./styles.css";
+import "./print.css";
 
 /** The "Recipe card" block inside a text. */
 interface Props {
@@ -11,34 +17,75 @@ interface Props {
 const { node } = Astro.props;
 const recipe = readRecipe(node);
 if (isEmpty(recipe)) return;
+// Before anything is waited for, so the first card is the first on the page.
+const anchor = firstOnPage(Astro.request) || !recipe.id ? "recipe" : `recipe-${recipe.id}`;
 
 const settings = await getPluginSettings("recipe-card");
 const words = labels(settings);
-const { style, accent, servingsButtons, ingredientCheckboxes, cookMode } = look(settings, node.style);
+const { style, accent, radius, amazonTag, ...show } = look(settings, node.style);
 // Without a language Intl takes the server's.
 const locale = Astro.currentLocale ?? "en";
 const time = (minutes: number) => minutes && duration(minutes, locale);
 // Only where there is a number to change and an amount that goes along.
-const servings = servingsButtons && recipe.ingredients.some((group) => group.items.some(scales)) ? countServings(recipe.servings) : null;
+const servings = show.servingsButtons && recipe.ingredients.some((group) => group.items.some(scales)) ? countServings(recipe.servings) : null;
+
 // A step with only a photo is not numbered.
 let number = 0;
 const steps = recipe.steps.map(({ heading, items }) => ({ heading, items: items.map((step) => ({ ...step, number: step.text ? ++number : number })) }));
-const facts = [
+let ingredient = 0;
+const ingredients = recipe.ingredients.map(({ heading, items }) => ({ heading, items: items.map((text) => ({ text, parts: splitAmount(text), mark: `i${ingredient++}` })) }));
+const equipment = recipe.equipment.map((tool) => ({ ...tool, link: tool.link && shopLink(tool.link, amazonTag) }));
+
+const times = [
 	[words.prepTimeLabel, time(recipe.prepTime)],
 	[words.cookTimeLabel, time(recipe.cookTime)],
+	[words.restTimeLabel, time(recipe.restTime)],
 	[words.totalTimeLabel, time(recipe.totalTime)],
-	[words.servingsLabel, recipe.servings, servings],
+	[words.servingsLabel, recipe.servings, "recipe-block__servings"],
+].filter(([, value]) => value) as Array<[string, string, string?]>;
+const about = [
 	[words.courseLabel, recipe.course],
 	[words.cuisineLabel, recipe.cuisine],
+	[words.difficultyLabel, recipe.difficulty],
 	[words.dietLabel, recipe.diets.map((diet) => words[`${diet}Label`]).join(", ")],
-].filter(([, value]) => value) as Array<[string, string, typeof servings?]>;
-const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-width: 900px) 860px, 100vw" } : { width: 720, height: 540, sizes: "(min-width: 700px) 360px, 100vw" };
+].filter(([, value]) => value) as Array<[string, string]>;
+
+const large = style === "modern" || style === "amber";
+const photoSize = large
+	? { width: 1200, height: 675, sizes: "(min-width: 900px) 860px, 100vw" }
+	: { width: 720, height: style === "mint" ? 720 : 540, sizes: "(min-width: 700px) 360px, 100vw" };
+const player = recipe.video && recipe.video.player.replace(/^(https:\/\/www\.youtube-nocookie\.com\/.+)$/, "$1?enablejsapi=1");
+const shares = ["pinterest", "facebook", "x", "whatsapp", "email"] as const;
+const shareNames = { pinterest: "Pinterest", facebook: "Facebook", x: "X", whatsapp: "WhatsApp", email: words.emailLabel };
+const scriptWords: Words = {
+	step: words.stepLabel,
+	back: words.backLabel,
+	next: words.nextLabel,
+	finish: words.finishLabel,
+	close: words.closeLabel,
+	ingredients: words.ingredientsLabel,
+	start: words.startTimerLabel,
+	pause: words.pauseLabel,
+	resume: words.resumeLabel,
+	done: words.timerDoneLabel,
+	copied: words.copiedLabel,
+	rate: words.rateLabel,
+	vote: words.voteLabel,
+	votes: words.votesLabel,
+	thanks: words.thanksLabel,
+	failed: words.voteFailedLabel,
+	scan: words.scanLabel,
+};
 ---
 
 <section
+	id={anchor}
 	class:list={["recipe-block", `recipe-block--${style}`, { "recipe-block--accent": accent }]}
-	style={accent ? `--recipe-accent:${accent.color};--recipe-on-accent:${accent.text}` : undefined}
+	style={`--_corner:${radius}${accent ? `;--recipe-accent:${accent.color};--recipe-on-accent:${accent.text}` : ""}`}
 	aria-label={recipe.title || undefined}
+	data-recipe={recipe.id}
+	data-words={JSON.stringify(scriptWords)}
+	data-code={show.printCode ? "" : undefined}
 >
 	<div class="recipe-block__top">
 		{recipe.photo && (
@@ -48,29 +95,24 @@ const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-w
 		)}
 		<div class="recipe-block__intro">
 			{recipe.title && <h2 class="recipe-block__title">{recipe.title}</h2>}
+			{show.ratings && recipe.id && (
+				<div class="recipe-block__rating" data-waiting>
+					<span class="recipe-block__stars" role="group" aria-label={words.rateLabel}>
+						{[1, 2, 3, 4, 5].map((stars) => <button type="button" value={stars} aria-label={`${stars} / 5`} />)}
+					</span>
+					<span class="recipe-block__score" role="status">{words.rateLabel}</span>
+				</div>
+			)}
 			{recipe.summary && <p class="recipe-block__summary">{recipe.summary}</p>}
-			{facts.length > 0 && (
-				<dl class="recipe-block__facts">
-					{facts.map(([name, value, count]) => (
-						<div>
-							<dt>{name}</dt> {count ? (
-								<dd>
-									{count.before}
-									<span class="recipe-block__count">
-										<button type="button" value="-1" aria-label={words.lessLabel}>−</button>
-										<input type="number" min="1" max="9999" step="1" value={count.count} aria-label={words.servingsLabel} autocomplete="off" />
-										<button type="button" value="1" aria-label={words.moreLabel}>+</button>
-									</span>
-									<span class="recipe-block__after">{count.after}</span>
-								</dd>
-							) : <dd>{value}</dd>}
-						</div>
-					))}
+			{about.length > 0 && (
+				<dl class="recipe-block__about">
+					{about.map(([name, value]) => <div><dt>{name}</dt> <dd>{value}</dd></div>)}
 				</dl>
 			)}
 			<div class="recipe-block__tools">
-				<button type="button" class="recipe-block__print">{words.printLabel}</button>
-				{cookMode && recipe.steps.length > 0 && (
+				{show.startCooking && number > 0 && <button type="button" class="recipe-block__button recipe-block__cook"><Icon name="play" />{words.startCookingLabel}</button>}
+				<button type="button" class="recipe-block__button recipe-block__print"><Icon name="print" />{words.printLabel}</button>
+				{show.cookMode && recipe.steps.length > 0 && (
 					<label class="recipe-block__awake" hidden>
 						<input type="checkbox" role="switch" autocomplete="off" /> {words.cookModeLabel}
 					</label>
@@ -78,41 +120,113 @@ const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-w
 			</div>
 		</div>
 	</div>
-	{recipe.ingredients.length + recipe.steps.length > 0 && (
+	{times.length > 0 && (
+		<dl class="recipe-block__times">
+			{times.map(([name, value, kind]) => <div><dt>{name}</dt> <dd class={kind}>{value}</dd></div>)}
+		</dl>
+	)}
+	{ingredient > 0 && number > 0 && (
+		<nav class="recipe-block__bar" aria-label={recipe.title || undefined}>
+			<a href={`#${anchor}-ingredients`}>{words.ingredientsLabel} <span data-part="ingredients"></span></a>
+			<a href={`#${anchor}-steps`}>{words.stepsLabel} <span data-part="steps"></span></a>
+		</nav>
+	)}
+	{recipe.ingredients.length + recipe.steps.length + equipment.length > 0 && (
 		<div class="recipe-block__main">
-			{recipe.ingredients.length > 0 && (
-				<div class="recipe-block__ingredients">
-					<h3 class="recipe-block__heading">{words.ingredientsLabel}</h3>
-					{recipe.ingredients.map((group) => (
-						<>
-							{group.heading && <h4 class="recipe-block__group">{group.heading}</h4>}
-							{group.items.length > 0 && (
-								<ul class:list={{ "recipe-block__checks": ingredientCheckboxes }}>
-									{group.items.map((item) => (
-										<li>
-											{ingredientCheckboxes ? (
-												<label><input type="checkbox" /><span class="recipe-block__item">{item}</span></label>
-											) : <span class="recipe-block__item">{item}</span>}
-										</li>
-									))}
-								</ul>
+			{recipe.ingredients.length + equipment.length > 0 && (
+				<div class="recipe-block__side">
+					{recipe.ingredients.length > 0 && (
+						<div class="recipe-block__ingredients" id={`${anchor}-ingredients`}>
+							<div class="recipe-block__row">
+								<h3 class="recipe-block__heading">{words.ingredientsLabel}</h3>
+								{servings && (
+									<div class="recipe-block__count">
+										<span aria-hidden="true">{words.servingsLabel}</span>
+										<span class="recipe-block__factor" hidden></span>
+										<button type="button" value="-1" aria-label={words.lessLabel}><Icon name="smaller" /></button>
+										<input type="number" min="1" max="9999" step="1" value={servings.count} aria-label={words.servingsLabel} autocomplete="off" />
+										<button type="button" value="1" aria-label={words.moreLabel}><Icon name="bigger" /></button>
+									</div>
+								)}
+							</div>
+							<div class="recipe-block__lists">
+								{ingredients.map((group) => (
+									<>
+										{group.heading && <h4 class="recipe-block__group">{group.heading}</h4>}
+										{group.items.length > 0 && (
+											<ul role="list" class:list={{ "recipe-block__checks": show.ingredientCheckboxes }}>
+												{group.items.map(({ text, parts: [amount, rest], mark }) => (
+													<li>
+														{show.ingredientCheckboxes ? (
+															<label><input type="checkbox" autocomplete="off" data-tick={mark} data-text={text} /><span class="recipe-block__item">{amount && <strong>{amount}</strong>}{rest}</span></label>
+														) : <span class="recipe-block__item">{amount && <strong>{amount}</strong>}{rest}</span>}
+													</li>
+												))}
+											</ul>
+										)}
+									</>
+								))}
+							</div>
+							{(show.copyIngredients || show.ingredientCheckboxes) && ingredient > 0 && (
+								<p class="recipe-block__small">
+									{show.copyIngredients && <button type="button" class="recipe-block__shopping"><Icon name="copy" />{words.copyIngredientsLabel}</button>}
+									{show.copyIngredients && <span class="recipe-block__copied" role="status"></span>}
+									{show.ingredientCheckboxes && <button type="button" class="recipe-block__again" hidden>{words.startAgainLabel}</button>}
+								</p>
 							)}
-						</>
-					))}
+						</div>
+					)}
+					{equipment.length > 0 && (
+						<div class="recipe-block__equipment">
+							<h3 class="recipe-block__heading">{words.equipmentLabel}</h3>
+							<ul role="list">
+								{equipment.map((tool) => (
+									<li>
+										{tool.photo && <Image image={tool.photo} alt="" width={144} height={144} sizes="72px" />}
+										{tool.link ? <a href={tool.link} target="_blank" rel="sponsored nofollow noopener">{tool.name}</a> : <span>{tool.name}</span>}
+									</li>
+								))}
+							</ul>
+							{equipment.some(({ link }) => link && isPartnerLink(link)) && <p class="recipe-block__disclosure">{words.disclosureLabel}</p>}
+						</div>
+					)}
 				</div>
 			)}
 			{recipe.steps.length > 0 && (
-				<div class="recipe-block__steps">
-					<h3 class="recipe-block__heading">{words.stepsLabel}</h3>
+				<div class="recipe-block__steps" id={`${anchor}-steps`}>
+					<div class="recipe-block__row">
+						<h3 class="recipe-block__heading">{words.stepsLabel}</h3>
+						{show.ingredientCheckboxes && <button type="button" class="recipe-block__again" hidden>{words.startAgainLabel}</button>}
+					</div>
 					{steps.map((group) => (
 						<>
 							{group.heading && <h4 class="recipe-block__group">{group.heading}</h4>}
 							{group.items.length > 0 && (
-								<ol>
+								<ol role="list">
 									{group.items.map((step) => (
 										<li value={step.number} class:list={{ "recipe-block__picture": !step.text }}>
-											{step.text}
-											{step.photo && <Image image={step.photo} alt="" width={440} height={330} sizes="(min-width: 700px) 440px, 100vw" />}
+											{step.text && (show.ingredientCheckboxes ? (
+												<label class="recipe-block__number">
+													<input type="checkbox" autocomplete="off" data-tick={`s${step.number}`} data-text={step.text.slice(0, 60)} aria-label={`${words.stepLabel} ${step.number}`} />
+													<span aria-hidden="true">{step.number}</span>
+												</label>
+											) : <span class="recipe-block__number"><span>{step.number}</span></span>)}
+											<div class="recipe-block__step">
+												{step.text && <p>{step.text}</p>}
+												{((show.timers && step.timers.length > 0) || (player && step.clip)) && (
+													<div class="recipe-block__actions">
+														{show.timers && step.timers.map(({ seconds, name }, i) => (
+															<button type="button" class="recipe-block__timer" data-timer={`${step.number}.${i}.${seconds}`} data-seconds={seconds} data-name={name} aria-label={`${words.startTimerLabel}: ${duration(seconds / 60, locale)}, ${name}`}>
+																<Icon name="clock" /><span>{duration(seconds / 60, locale)}</span>
+															</button>
+														))}
+														{player && step.clip && (
+															<button type="button" class="recipe-block__watch" data-start={step.clip.start} data-end={step.clip.end ?? undefined}><Icon name="play" />{words.watchLabel}</button>
+														)}
+													</div>
+												)}
+												{step.photo && <Image image={step.photo} alt="" width={440} height={330} sizes="(min-width: 700px) 440px, 100vw" />}
+											</div>
 										</li>
 									))}
 								</ol>
@@ -123,16 +237,16 @@ const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-w
 			)}
 		</div>
 	)}
-	{recipe.video && (
+	{player && (
 		<div class="recipe-block__video">
 			<h3 class="recipe-block__heading">{words.videoLabel}</h3>
 			{/* YouTube does not play without knowing which site it is on. */}
 			<iframe
-				src={recipe.video.player}
+				src={player}
 				title={[words.videoLabel, recipe.title].filter(Boolean).join(": ")}
 				loading="lazy"
 				referrerpolicy="strict-origin-when-cross-origin"
-				allow="fullscreen; encrypted-media; picture-in-picture"
+				allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
 				allowfullscreen></iframe>
 		</div>
 	)}
@@ -154,156 +268,41 @@ const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-w
 			</dl>
 		</div>
 	)}
+	{(show.shareButtons || show.askButton || recipe.social.length > 0) && (
+		<div class="recipe-block__links">
+			{recipe.social.length > 0 && (
+				<p class="recipe-block__social">
+					<span>{words.seeItOnLabel}</span>
+					{recipe.social.map(({ network, url }) => <a href={url} target="_blank" rel="noopener"><Icon name={network} />{NETWORKS[network][0]}</a>)}
+				</p>
+			)}
+			{(show.shareButtons || show.askButton) && (
+				<p class="recipe-block__share">
+					{show.shareButtons && (
+						<>
+							<span>{words.shareLabel}</span>
+							{shares.map((name) => <a href="#recipe" data-share={name} target="_blank" rel="nofollow noopener" aria-label={shareNames[name]} title={shareNames[name]}><Icon name={name} /></a>)}
+							<button type="button" class="recipe-block__link" aria-label={words.copyLinkLabel} title={words.copyLinkLabel}><Icon name="link" /></button>
+							<span class="recipe-block__copied" role="status"></span>
+						</>
+					)}
+					{show.askButton && <a href="#recipe" class="recipe-block__ask" data-share="chat" target="_blank" rel="nofollow noopener"><Icon name="chat" />{words.askLabel}</a>}
+				</p>
+			)}
+		</div>
+	)}
+	{show.printLines && <div class="recipe-block__lines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>}
 </section>
 
 <script>
 	import "./awake.ts";
+	import "./bar.ts";
+	import "./cook.ts";
 	import "./print.ts";
+	import "./rating.ts";
 	import "./servings.ts";
+	import "./share.ts";
+	import "./ticks.ts";
+	import "./timers.ts";
+	import "./video.ts";
 </script>
-
-{/* Fonts and colours are the site's. Two classes each, so the site's own rules for lists, headings and images in text do not get in. */}
-<style is:global>
-	.recipe-block {
-		/* The width is needed: with container-type the content no longer gives the card one. */
-		container-type: inline-size;
-		box-sizing: border-box;
-		width: 100%;
-		margin: 2em 0;
-		padding: clamp(18px, 4%, 32px);
-		border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-		border-radius: 8px;
-		overflow-wrap: anywhere;
-	}
-	.recipe-block .recipe-block__top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin: 0; }
-	.recipe-block .recipe-block__photo img { display: block; width: 100%; height: auto; margin: 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
-	.recipe-block .recipe-block__title { margin: 0; font-size: 1.6em; line-height: 1.2; }
-	.recipe-block .recipe-block__summary { margin: 10px 0 0; }
-	.recipe-block .recipe-block__facts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 16px 0 0; padding: 0; }
-	.recipe-block .recipe-block__facts > div { margin: 0; padding: 0; }
-	.recipe-block .recipe-block__facts :is(dt, dd) { display: inline; margin: 0; padding: 0; }
-	.recipe-block .recipe-block__facts dt { font-weight: 600; }
-	.recipe-block .recipe-block__count { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: 4px; vertical-align: baseline; }
-	.recipe-block .recipe-block__count button { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 6px; background: none; color: inherit; font: inherit; line-height: 1; cursor: pointer; }
-	/* As wide as a number of three digits. The browser's own arrows go, because there are buttons. */
-	.recipe-block .recipe-block__count input { box-sizing: border-box; width: 2.6em; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; line-height: 1; text-align: center; appearance: textfield; }
-	.recipe-block .recipe-block__count input::-webkit-inner-spin-button { appearance: none; margin: 0; }
-	.recipe-block .recipe-block__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: 18px 0 0; }
-	.recipe-block .recipe-block__print { display: block; width: fit-content; margin: 0; cursor: pointer; }
-	.recipe-block .recipe-block__awake { display: flex; align-items: center; gap: 8px; margin: 0; font: inherit; cursor: pointer; }
-	.recipe-block .recipe-block__awake[hidden] { display: none; }
-	.recipe-block input[type="checkbox"] { flex: none; appearance: auto; width: 18px; height: 18px; margin: 0; accent-color: var(--recipe-accent, auto); cursor: pointer; }
-	/* Easy to overrule with the site's own rules for buttons. */
-	:where(.recipe-block__print) { padding: 9px 18px; border: 1px solid currentColor; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 600; line-height: 1.3; }
-	:where(.recipe-block--accent .recipe-block__print) { border-color: var(--recipe-accent); background: var(--recipe-accent); color: var(--recipe-on-accent); }
-	@media (scripting: none) {
-		.recipe-block :is(.recipe-block__print, .recipe-block__count button) { display: none; }
-		.recipe-block .recipe-block__count input { pointer-events: none; }
-	}
-	.recipe-block .recipe-block__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin: 28px 0 0; }
-	.recipe-block .recipe-block__heading { margin: 0 0 10px; font-size: 1.25em; line-height: 1.3; }
-	.recipe-block .recipe-block__group { margin: 18px 0 6px; font-size: 1em; line-height: 1.4; font-weight: 600; }
-	.recipe-block .recipe-block__heading + .recipe-block__group { margin-top: 0; }
-	.recipe-block :is(.recipe-block__ingredients ul, .recipe-block__steps ol) { margin: 0; padding: 0; padding-inline-start: 1.3em; list-style: disc; }
-	.recipe-block .recipe-block__ingredients .recipe-block__checks { padding: 0; list-style: none; }
-	.recipe-block .recipe-block__checks label { display: flex; align-items: flex-start; gap: 10px; margin: 0; font: inherit; cursor: pointer; }
-	.recipe-block .recipe-block__checks input { font: inherit; line-height: inherit; margin-top: calc((1lh - 18px) / 2); }
-	.recipe-block .recipe-block__checks input:checked + span { opacity: 0.6; text-decoration: line-through; }
-	.recipe-block .recipe-block__steps ol { padding-inline-start: 1.7em; list-style: decimal; }
-	.recipe-block :is(.recipe-block__ingredients, .recipe-block__steps) li { margin: 0 0 6px; padding: 0; line-height: 1.5; }
-	.recipe-block .recipe-block__steps li { margin-bottom: 14px; padding-inline-start: 4px; }
-	.recipe-block .recipe-block__steps li::marker { font-weight: 600; }
-	.recipe-block .recipe-block__steps .recipe-block__picture { list-style: none; }
-	.recipe-block .recipe-block__steps img { display: block; width: 100%; max-width: 440px; height: auto; margin: 10px 0 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
-	.recipe-block :is(.recipe-block__video, .recipe-block__notes, .recipe-block__nutrition) { margin: 28px 0 0; }
-	.recipe-block .recipe-block__video iframe { display: block; width: 100%; height: auto; margin: 0; border: 0; border-radius: 6px; aspect-ratio: 16 / 9; }
-	.recipe-block .recipe-block__nutrition .recipe-block__facts { margin: 0; }
-	.recipe-block .recipe-block__notes p { margin: 0 0 8px; }
-
-	@container (min-width: 520px) {
-		.recipe-block .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: 28px; }
-		.recipe-block .recipe-block__photo { order: 1; }
-	}
-	@container (min-width: 600px) {
-		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 36px; }
-	}
-
-	/* Ingredients on a panel, and numbers in circles. */
-	.recipe-block--panel .recipe-block__ingredients { box-sizing: border-box; align-self: start; padding: 20px; border-radius: 8px; background: color-mix(in srgb, var(--recipe-accent, currentColor) 8%, transparent); }
-	.recipe-block--panel .recipe-block__ingredients ul { margin-bottom: 0; }
-	.recipe-block--panel .recipe-block__ingredients li:last-child { margin-bottom: 0; }
-	.recipe-block.recipe-block--panel .recipe-block__steps ol { padding: 0; list-style: none; }
-	.recipe-block.recipe-block--panel .recipe-block__steps li { position: relative; min-height: 30px; margin-bottom: 18px; padding: 3px 0 0; padding-inline-start: 44px; }
-	.recipe-block--panel .recipe-block__steps li:not(.recipe-block__picture)::before { content: attr(value); position: absolute; inset-block-start: 0; inset-inline-start: 0; display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border: 1.5px solid var(--recipe-accent, currentColor); border-radius: 50%; background: var(--recipe-accent, transparent); color: var(--recipe-on-accent, inherit); font-size: 14px; font-weight: 600; line-height: 1; }
-
-	/* Large photo on top, from edge to edge. */
-	.recipe-block.recipe-block--photo { --recipe-edge: clamp(18px, 4cqi, 32px); padding: 0; overflow: clip; }
-	.recipe-block--photo :is(.recipe-block__intro, .recipe-block__main, .recipe-block__video, .recipe-block__notes, .recipe-block__nutrition) { margin-inline: var(--recipe-edge); }
-	.recipe-block--photo > :last-child { margin-bottom: var(--recipe-edge); }
-	.recipe-block--photo > .recipe-block__top:not(:has(.recipe-block__photo)) { margin-top: var(--recipe-edge); }
-	.recipe-block.recipe-block--photo .recipe-block__photo img { aspect-ratio: 16 / 9; border-radius: 0; }
-	.recipe-block.recipe-block--photo .recipe-block__title { font-size: 1.9em; }
-
-	@container (min-width: 520px) {
-		.recipe-block.recipe-block--photo .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr); }
-		.recipe-block.recipe-block--photo .recipe-block__photo { order: 0; }
-		.recipe-block--photo .recipe-block__ingredients ul { columns: 2; column-gap: 36px; }
-		.recipe-block--photo .recipe-block__ingredients li { break-inside: avoid; }
-	}
-	@container (min-width: 600px) {
-		.recipe-block.recipe-block--photo .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-		.recipe-block.recipe-block--photo .recipe-block__steps img { max-width: 560px; }
-	}
-
-	@container (min-width: 600px) {
-		/* The two headings on one line. */
-		.recipe-block--panel .recipe-block__main:has(.recipe-block__ingredients) .recipe-block__steps { padding-top: 20px; }
-	}
-
-	@media print {
-		.recipe-block { container-type: normal; padding: 0; border: 0; }
-		.recipe-block .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr) 30%; gap: 24px; }
-		.recipe-block .recipe-block__photo { order: 1; }
-		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 28px; }
-		.recipe-block :is(.recipe-block__tools, .recipe-block__count button, .recipe-block__video, .recipe-block__steps img, .recipe-block__picture) { display: none; }
-		.recipe-block .recipe-block__count { display: inline; margin: 0; }
-		.recipe-block .recipe-block__count input { height: auto; line-height: inherit; vertical-align: baseline; }
-		.recipe-block.recipe-block--panel .recipe-block__ingredients { padding: 0; background: none; }
-		.recipe-block--panel .recipe-block__main .recipe-block__steps { padding-top: 0; }
-		.recipe-block--panel .recipe-block__steps li:not(.recipe-block__picture)::before { border-color: currentColor; background: none; color: inherit; }
-		.recipe-block--photo.recipe-block > * { margin-inline: 0; }
-		.recipe-block.recipe-block--photo .recipe-block__intro { margin-inline: 0; }
-		.recipe-block--photo > :last-child { margin-bottom: 0; }
-		.recipe-block.recipe-block--photo .recipe-block__photo img { aspect-ratio: 4 / 3; border-radius: 6px; }
-		.recipe-block li { break-inside: avoid; }
-		.recipe-block :is(.recipe-block__heading, .recipe-block__group) { break-after: avoid; }
-
-		@supports (field-sizing: content) {
-			.recipe-block .recipe-block__count input { width: auto; field-sizing: content; }
-		}
-
-		/* The print button: hide all but the card, and undo the page's layout around it. */
-		.recipe-block-printing { color-scheme: only light; }
-		.recipe-block-printing body *:not(:has(.recipe-block--printing), .recipe-block--printing, .recipe-block--printing *) { display: none !important; }
-		.recipe-block-printing :is(body, body *):has(.recipe-block--printing) {
-			display: block !important;
-			position: static !important;
-			width: auto !important;
-			max-width: none !important;
-			height: auto !important;
-			min-height: 0 !important;
-			margin: 0 !important;
-			padding: 0 !important;
-			border: 0 !important;
-			overflow: visible !important;
-			background: none !important;
-			transform: none !important;
-		}
-		.recipe-block-printing::before,
-		.recipe-block-printing::after,
-		.recipe-block-printing :is(body, :has(.recipe-block--printing), .recipe-block--printing)::before,
-		.recipe-block-printing :is(body, :has(.recipe-block--printing), .recipe-block--printing)::after { display: none !important; }
-		.recipe-block-printing .recipe-block--printing { margin: 0; font-size: 11pt; }
-		.recipe-block-printing :is(.recipe-block--printing, .recipe-block--printing *) { color: #000 !important; }
-	}
-</style>

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- New: eight card styles, and a setting for the corners
+- New: Start cooking, one step at a time on the whole screen
+- New: timers for the times in the steps
+- New: star ratings from readers, also in the data for Google
+- New: equipment with links and photos, and an Amazon partner tag
+- New: play the part of the video that belongs to a step
+- New: Jump to recipe block
+- New: share buttons, copy the ingredients, ask ChatGPT
+- New: QR code and empty lines for notes on the printed recipe
+- New: rest time, difficulty, social links and seven more diets
+- Improved: ticks stay after a reload, and steps can be ticked too
+- Improved: the styles Simple, Ingredients on a panel and Large photo on top are now Base, Slate and Modern
+
 ## 0.2.0
 
 - New: readers can change the servings, and the amounts change along

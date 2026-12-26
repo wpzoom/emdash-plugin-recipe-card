@@ -8,7 +8,7 @@ const entry = (id, blocks, more) => ({ id, slug: id, status: "published", locale
 const field = (type) => ({ fields: [{ type }], titleField: null });
 
 /** A site with these entries, listed in pages like EmDash does. */
-function site(entries, collections = [{ slug: "posts", ...field("portableText") }], revisions = {}) {
+function site(entries, collections = [{ slug: "posts", ...field("portableText") }], revisions = {}, votes = {}) {
 	const asked = [];
 	const content = {
 		list: async (slug, { limit, cursor = "0" }) => {
@@ -26,7 +26,7 @@ function site(entries, collections = [{ slug: "posts", ...field("portableText") 
 			return `https://example.com/${slug}/${id}?a=1&b=2`;
 		},
 	};
-	const open = async (input) => (await recipesPage({ input, content, schema: { listCollections: async () => collections } })).blocks.at(-1);
+	const open = async (input) => (await recipesPage({ input, content, storage: { ratings: { getMany: async (keys) => new Map(keys.filter((key) => votes[key]).map((key) => [key, votes[key]])) } }, schema: { listCollections: async () => collections } })).blocks.at(-1);
 	return { open, asked };
 }
 
@@ -82,4 +82,9 @@ test("an empty site, and requests that make no sense", async () => {
 	const { routes } = createPlugin();
 	assert.equal(routes.admin.permission, "content:read_drafts");
 	assert.ok(!routes.admin.public);
+});
+
+test("shows the votes", async () => {
+	const { open } = site({ posts: [entry("a", [recipe("Soup", { _key: "k1" }), recipe("Cake", { _key: "k2" })])] }, undefined, undefined, { "posts/a": { recipes: { k1: { sum: 14, count: 3 } } } });
+	assert.deepEqual((await open({ type: "page_load", page: "/" })).rows.map((row) => row.rating), ["4.7 (3)", "None"]);
 });

@@ -1,11 +1,14 @@
-/** Keeps the screen on while a reader cooks. The switch is shown only in browsers that can do it. */
+/** Keeps the screen on while a reader cooks: with the switch on the card, and as long as the window for cooking is open. The switch is shown only in browsers that can do it. */
+import { onPage } from "./card.ts";
+
 const SWITCH = ".recipe-block__awake";
 let lock: WakeLockSentinel | null = null;
 
 const switches = () => [...document.querySelectorAll<HTMLInputElement>(`${SWITCH} input`)];
-const wanted = () => document.visibilityState === "visible" && switches().some((input) => input.checked);
+const wanted = () => document.visibilityState === "visible" && (switches().some((input) => input.checked) || document.querySelector(".recipe-cook[open]") !== null);
 
-async function update() {
+export async function keepAwake() {
+	if (!("wakeLock" in navigator)) return;
 	if (!wanted()) {
 		await lock?.release();
 		lock = null;
@@ -17,7 +20,7 @@ async function update() {
 		// Two quick clicks ask twice.
 		await lock?.release();
 		lock = next;
-		if (!wanted()) await update();
+		if (!wanted()) await keepAwake();
 	} catch {
 		// Refused, for example to save the battery. The switch has to say so.
 		if (wanted()) for (const input of switches()) input.checked = false;
@@ -26,17 +29,16 @@ async function update() {
 
 function show() {
 	for (const label of document.querySelectorAll<HTMLElement>(SWITCH)) label.hidden = false;
-	void update();
+	void keepAwake();
 }
 
 if ("wakeLock" in navigator) {
-	show();
-	document.addEventListener("astro:page-load", show);
+	onPage(show);
 	// Browsers let go of the screen when the page is left.
-	document.addEventListener("visibilitychange", update);
+	document.addEventListener("visibilitychange", keepAwake);
 	document.addEventListener("change", ({ target }) => {
 		if (!(target instanceof HTMLInputElement) || !target.matches(`${SWITCH} input`)) return;
 		for (const input of switches()) input.checked = target.checked;
-		void update();
+		void keepAwake();
 	});
 }

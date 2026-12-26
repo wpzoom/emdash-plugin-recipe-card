@@ -1,0 +1,71 @@
+/* On paper every style is the same plain sheet: black on white, without what can only be clicked. */
+@media print {
+	.recipe-block.recipe-block { --_edge: 0px; --_accent: currentColor; container-type: normal; border: 0; background: none; overflow: visible; }
+	.recipe-block.recipe-block .recipe-block__top { grid-template-columns: minmax(0, 1fr); align-items: start; padding: 0; background: none; color: inherit; text-align: start; }
+	.recipe-block.recipe-block .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr) 30%; gap: 24px; }
+	.recipe-block.recipe-block .recipe-block__photo { order: 1; width: auto; max-width: none; margin: 0; }
+	.recipe-block.recipe-block .recipe-block__photo img { aspect-ratio: 4 / 3; border: 0; border-radius: 6px; }
+	.recipe-block.recipe-block .recipe-block__title { font-size: 1.7em; }
+	.recipe-block.recipe-block .recipe-block__summary { max-width: none; margin-inline: 0; }
+	.recipe-block.recipe-block .recipe-block__about { justify-content: start; gap: 4px 20px; }
+	.recipe-block.recipe-block .recipe-block__about > div { padding: 0; background: none; font-size: 1em; }
+	.recipe-block :is(.recipe-block__tools, .recipe-block__rating, .recipe-block__bar, .recipe-block__count, .recipe-block__small, .recipe-block__again, .recipe-block__watch, .recipe-block__video, .recipe-block__links, .recipe-block__steps img, .recipe-block__equipment img, .recipe-block__disclosure, .recipe-block__picture) { display: none; }
+	.recipe-block.recipe-block .recipe-block__times { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 14px 0 0; padding: 0; border-radius: 0; background: none; text-align: start; }
+	.recipe-block.recipe-block .recipe-block__times > div { padding: 0; background: none; }
+	.recipe-block.recipe-block .recipe-block__main { gap: 26px; margin-top: 18px; }
+	.recipe-block.recipe-block .recipe-block__side { gap: 16px; }
+	.recipe-block.recipe-block :is(.recipe-block__row, .recipe-block__heading) { margin-bottom: 6px; }
+	.recipe-block.recipe-block .recipe-block__row .recipe-block__heading { margin: 0; }
+	.recipe-block.recipe-block .recipe-block__group { margin: 10px 0 4px; }
+	.recipe-block.recipe-block :is(.recipe-block__ingredients, .recipe-block__equipment, .recipe-block__steps) li { line-height: 1.4; }
+	.recipe-block.recipe-block .recipe-block__ingredients li { margin-bottom: 3px; }
+	.recipe-block.recipe-block :is(.recipe-block__notes, .recipe-block__nutrition) { margin-top: 18px; line-height: 1.45; }
+	.recipe-block.recipe-block .recipe-block__notes p { margin-bottom: 4px; }
+	.recipe-block.recipe-block .recipe-block__main:has(.recipe-block__side):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
+	.recipe-block.recipe-block .recipe-block__ingredients { padding: 0; background: none; }
+	.recipe-block.recipe-block .recipe-block__main .recipe-block__steps { padding-top: 0; }
+	.recipe-block.recipe-block .recipe-block__ingredients ul { columns: 1; }
+	.recipe-block.recipe-block .recipe-block__equipment ul { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+	/* Empty boxes to tick with a pen, and all steps, whatever was ticked on the screen. */
+	.recipe-block.recipe-block .recipe-block__checks input { box-sizing: border-box; appearance: none; width: 12px; height: 12px; margin-top: calc((1lh - 12px) / 2); border: 1px solid currentColor; border-radius: 2px; background: none; }
+	.recipe-block.recipe-block :is(.recipe-block__checks input:checked + span, .recipe-block__steps li .recipe-block__step > p) { opacity: 1; text-decoration: none; }
+	.recipe-block.recipe-block .recipe-block__steps li { grid-template-columns: 22px minmax(0, 1fr); gap: 6px; margin-bottom: 9px; }
+	.recipe-block.recipe-block .recipe-block__number { width: 22px; }
+	.recipe-block.recipe-block .recipe-block__number > span { justify-items: start; border: 0; background: none; color: inherit; font-size: 1em !important; }
+	.recipe-block.recipe-block .recipe-block__number > span::before { display: none !important; }
+	.recipe-block.recipe-block .recipe-block__actions { margin: 2px 0 0; }
+	.recipe-block.recipe-block .recipe-block__timer { gap: 5px; padding: 0; border: 0; background: none; font-weight: 600; }
+	.recipe-block.recipe-block .recipe-block__timer .recipe-icon { width: 13px; height: 13px; }
+	.recipe-block li { break-inside: avoid; }
+	.recipe-block :is(.recipe-block__row, .recipe-block__heading, .recipe-block__group) { break-after: avoid; }
+	.recipe-block .recipe-block__lines { display: block; margin-top: 24px; break-inside: avoid; }
+	.recipe-block .recipe-block__lines i { display: block; height: 30px; border-bottom: 1px solid currentColor; opacity: 0.5; }
+	.recipe-block .recipe-block__scan { display: flex; align-items: center; gap: 14px; margin-top: 18px; break-inside: avoid; font-size: 0.9em; }
+	.recipe-block .recipe-block__scan svg { flex: none; width: 74px; height: 74px; }
+	.recipe-block .recipe-block__scan p { margin: 0; }
+	:is(.recipe-timers, .recipe-cook) { display: none !important; }
+
+	/* The print button: hide all but the card, and undo the page's layout around it. */
+	.recipe-block-printing { color-scheme: only light; }
+	.recipe-block-printing body *:not(:has(.recipe-block--printing), .recipe-block--printing, .recipe-block--printing *) { display: none !important; }
+	.recipe-block-printing :is(body, body *):has(.recipe-block--printing) {
+		display: block !important;
+		position: static !important;
+		width: auto !important;
+		max-width: none !important;
+		height: auto !important;
+		min-height: 0 !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0 !important;
+		overflow: visible !important;
+		background: none !important;
+		transform: none !important;
+	}
+	.recipe-block-printing::before,
+	.recipe-block-printing::after,
+	.recipe-block-printing :is(body, :has(.recipe-block--printing), .recipe-block--printing)::before,
+	.recipe-block-printing :is(body, :has(.recipe-block--printing), .recipe-block--printing)::after { display: none !important; }
+	.recipe-block-printing .recipe-block--printing { margin: 0; font-size: 11pt; }
+	.recipe-block-printing :is(.recipe-block--printing, .recipe-block--printing *) { color: #000 !important; }
+}

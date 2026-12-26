@@ -8,15 +8,21 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - `npm pack` runs all three and makes the same file that goes to npm. Install that file in a fresh EmDash site (`npm create emdash@latest`) to check a change. A linked folder brings a second copy of EmDash and does not work.
 - After installing a new file with the same version number, uninstall first, or npm keeps the old one. Restart the site.
 - Astro needs the Node version in `.nvmrc`.
-- Check in the test site: add and edit a recipe in the admin, the card at desktop, 390 and 320 px, the print button, and the JSON-LD in the page source. Also run `astro build`, with one page that has `prerender = true`.
-- For Cloudflare: `npm create emdash@latest cf-site -- --template cloudflare:blog --pm npm --yes`. Set the site up in `astro dev`, where the local login works, then run `astro build` and `astro preview` on the same port, because EmDash saves the address. Both run in the Workers runtime with a local D1 and R2. No Cloudflare account needed. 0.2.0 passed on 2026-12-26.
+- Check in the test site: add and edit a recipe in the admin, the card at desktop, 390 and 320 px, the print button, the stars, and the JSON-LD in the page source. Open the site at the address it was started with: EmDash refuses votes from another one, and `127.0.0.1` is not `localhost`. Also run `astro build`, with one page that has `prerender = true`.
+- For Cloudflare: `npm create emdash@latest cf-site -- --template cloudflare:blog --pm npm --yes`. Set the site up in `astro dev`, where the local login works, then run `astro build` and `astro preview` on the same port, because EmDash saves the address. Both run in the Workers runtime with a local D1 and R2. No Cloudflare account needed. 0.3.0 passed on 2026-12-26.
 
 ## How it is put together
 
-- `src/index.ts` is what goes in `astro.config.mjs`. `src/plugin.ts` holds the block's form, the settings, the two hooks and the route for the Recipes page, which is in `src/page.ts`. Both are built into `dist`.
-- `src/astro` (the card) goes out as source, because the site compiles it. It uses `src/recipe.ts` and `src/amounts.ts`, which go out as source too, so both are in `files` in `package.json`.
+- `src/index.ts` is what goes in `astro.config.mjs`. `src/plugin.ts` holds the block's form, the settings, the hooks and the routes. The Recipes page is in `src/page.ts`, the votes are in `src/ratings.ts`. Both are built into `dist`.
+- `src/astro` (the card) goes out as source, because the site compiles it. It uses `src/recipe.ts`, `src/amounts.ts` and `src/time.ts`, which go out as source too, so they are in `files` in `package.json`.
 - `src/recipe.ts` has no EmDash or Astro in it: reading a saved block, and making the recipe data. That is what the tests cover.
 - `src/amounts.ts` changes the amounts in an ingredient line. It runs in the reader's browser, always from the line as it was written, never from a rounded one.
+- `src/time.ts` finds the times in a step, and reads the marks `[timer ...]` and `[clip ...]`. The marks are in the text because EmDash's list of steps has no list inside it.
+- Each tool for readers has its own file in `src/astro`. `card.ts` holds what they share. They work on the page as it is drawn, so a card without scripts is still a full recipe. `print.ts` loads the QR code (`uqr`) only when somebody prints.
+- CSS: `card.css` is what all styles share, `styles.css` the eight styles, `print.css` the paper. Rules repeat `.recipe-block` to win over a theme's rules for text.
+- Votes: one record per entry in the plugin's storage, written with `compareAndSet` so that two at once both count. The page's `recipe-card-entry` meta tag tells the script which entry it is on. The average on the card is asked for in the browser, so it is right on cached pages. The one in the recipe data is from when the page was made.
+- `content:afterDelete` also runs when an entry goes to the trash. Only `permanent` removes its votes.
+- `video.ts` talks to the YouTube and Vimeo players by message, without their scripts. Vimeo answers with its old names (`playProgress`, not `timeupdate`). Some Vimeo samples are copy-protected and do not play in every browser. Test with `https://vimeo.com/1084537`.
 - The Recipes page has no code of its own in the admin. EmDash posts to the route named `admin` and draws the blocks it returns. "Load more" replaces the list. Edits of a draft are in a revision, not in the entry, so the page reads that one. It lists first and looks up drafts and addresses last, because Cloudflare's free plan allows 50 database queries in a request. EmDash reads the site's address when it starts, so a local site shows no link to Google's test.
 - The card and the recipe data both go through `readRecipe`, so they always say the same.
 - EmDash escapes the JSON-LD it is given. Do not print JSON-LD from the card.
@@ -30,8 +36,11 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - **A block, not a content type.** It works in any post or page right after installing, with no template to change. If a recipe list or index is wanted later, a content type can use the same fields and the same `readRecipe`.
 - **Native only.** The registry takes sandboxed plugins, and those cannot bring a block or draw it in the page. An isolated frame would lose the site's fonts, printing and the recipe data. If that changes, the name there would be `@wpzoom.com/recipe-card`.
 - **No recipe data without a title and a photo.** Google requires both, and incomplete data shows up as errors in Search Console.
-- **Three styles, not eight.** Each one has to work in print, on phones, in dark mode and in any site's fonts. The accent colour is only used as a fill, never for text, so it stays readable on any background.
-- **Ticks are not stored.** A reader who comes back starts with a clean list.
+- **Eight styles, after our WordPress plugin.** The first three of 0.2 were not enough next to other plugins. They share one markup and one print sheet, so a new field is added once. The accent colour is used as a fill, not for text, so it stays readable on any background.
+- **Ticks and timers stay in the reader's browser.** A reload in the middle of cooking must not lose them. "Start again" clears them.
+- **No made-up ratings.** Only votes that readers gave reach Google. There is no field to type a rating in.
+- **No buttons for shops.** Walmart and Kroger are only in the US and need partner accounts. Copying the ingredients works everywhere.
+- **No question about notifications.** A timer uses them only if the reader already allowed them for the site.
 - **Total time is not calculated.** Prep plus cook is wrong for anything that rests or cools.
 
 ## Stored names
@@ -43,17 +52,24 @@ These are in the content of every site that uses the plugin. Do not rename them.
 | Plugin id `recipe-card` | Settings are stored under it. Short, and it matches the package name. |
 | Block type `recipeCard` | Says what it is, and leaves `recipe` free for a content type. |
 | `dataVersion: 1` | Added on every save. Raise it only when old data has to be read differently, and keep reading the old one in `readRecipe`. |
-| `title`, `photo`, `summary`, `servings`, `notes`, `course`, `cuisine`, `keywords` | Plain words, the same as in the form. `servings` is text, so "12 cookies" works. |
-| `prepTime`, `cookTime`, `totalTime` | Whole minutes. |
+| Block type `recipeJump` | The "Jump to recipe" link. Its field is `label`. |
+| The block's `_key` | EmDash's own. Votes and ticks are stored under it. |
+| Storage `ratings`, key `posts/<id>` | `recipes`: sum and count for each block key. `today`: scrambled addresses for the daily limit. |
+| Routes `ratings` and `vote`, meta tag `recipe-card-entry` | Cached pages keep using them. |
+| `title`, `photo`, `summary`, `servings`, `notes`, `difficulty`, `course`, `cuisine`, `keywords` | Plain words, the same as in the form. `servings` is text, so "12 cookies" works. |
+| `prepTime`, `cookTime`, `restTime`, `totalTime` | Whole minutes. |
 | `ingredients` | Text, one per line, a colon at the end makes a heading. It can be pasted in one go, and split into amount and unit later. |
-| `steps` | A list of `heading`, `text` and `photo`. |
-| `vegetarian`, `vegan`, `glutenFree`, `dairyFree` | True or false. |
+| `steps` | A list of `heading`, `text` and `photo`. The text can hold the marks `[timer ...]` and `[clip ...]`. |
+| `equipment` | A list of `name`, `link` and `photo`. |
+| `social` | Text, one address per line. |
+| `vegetarian`, `vegan`, `glutenFree`, `dairyFree`, `lowLactose`, `lowFat`, `lowCalorie`, `lowSalt`, `halal`, `kosher`, `hindu` | True or false. |
 | `calories`, `fat`, `saturatedFat`, `carbs`, `fiber`, `sugar`, `protein`, `sodium` | For one serving. Calories is a number, the rest is text in grams, sodium in milligrams. |
 | `video`, `videoDate` | The address of the YouTube or Vimeo page, and a date as `2026-12-31`. |
-| `style`: `simple`, `panel`, `photo`, `same` | The recipe's own card style. `same` or nothing means the one in the settings. |
-| Settings `style`, `accentColor`, `servingsButtons`, `ingredientCheckboxes`, `cookMode` | |
+| `style`: `base`, `slate`, `modern`, `onyx`, `mint`, `clean`, `amber`, `vibrant`, `same` | The recipe's own card style. `same` or nothing means the one in the settings. `simple`, `panel` and `photo` are the names of 0.2, and still work. |
+| Settings `style`, `accentColor`, `corners`, `amazonTag`, and the switches in `TOOLS` and `EXTRAS` in `src/recipe.ts` | |
+| In the reader's browser, `recipe-card:...` | Ticks, timers, servings, and which recipes somebody voted on. |
 | Settings `ingredientsLabel`, `stepsLabel` and so on | The words on the card. An empty one means the usual word. |
-| CSS classes `recipe-block`, `recipe-block__...` | Sites style them. |
+| CSS classes `recipe-block`, `recipe-block__...`, the properties `--recipe-...` in `README.md`, and the id `recipe` | Sites style them. |
 
 New fields are fine without raising `dataVersion`.
 

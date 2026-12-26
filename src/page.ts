@@ -1,5 +1,6 @@
 /** The Recipes page in the admin: every recipe, and what it lacks for Google. EmDash draws it from the blocks this returns. */
 import type { RouteContext } from "emdash";
+import { average, entryKey } from "./ratings.ts";
 import { check, findRecipes, readRecipe } from "./recipe.ts";
 
 /** Few enough for one request, on Cloudflare too. A button brings the next ones. */
@@ -27,7 +28,7 @@ function readPlace(input: unknown): Place | null {
 	}
 }
 
-export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | "schema">) {
+export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | "schema" | "storage">) {
 	const collections = ((await ctx.schema?.listCollections()) ?? []).filter(({ fields }) => fields.some((field) => HOLDS_BLOCKS.includes(field.type)));
 	const start = readPlace(ctx.input);
 	const first = start ? collections.findIndex(({ slug }) => slug === start.collection) : 0;
@@ -64,17 +65,21 @@ export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | 
 	const listed = entries.map((entry, i) => ({ ...entry, data: drafts[i]?.data ?? entry.item.data })).filter(({ data }) => findRecipes(data).length);
 	// Only a published page has an address that Google can open.
 	const addresses = await Promise.all(listed.map(({ collection, item }) => (item.status === "published" ? ctx.content!.getPublicUrl?.(collection, item.id).catch(() => null) : null)));
+	const votes = listed.length ? await ctx.storage.ratings!.getMany(listed.map(({ collection, item }) => entryKey(collection, item.id))).catch(() => null) : null;
 	const rows = listed.flatMap(({ collection, titleField, item: { id, slug, status, locale }, data }, i) => {
 		const address = addresses[i];
 		const entry = String(data[titleField ?? "title"] ?? data.title ?? data.name ?? slug ?? id);
 		return findRecipes(data).map((recipe) => {
 			const { needed, useful } = check(recipe);
+			const { id: block, title } = readRecipe(recipe);
+			const rating = average(votes?.get(entryKey(collection, id)), block);
 			return {
-				recipe: readRecipe(recipe).title || "No title",
+				recipe: title || "No title",
 				entry,
 				status,
 				needed: needed.join(", ") || "Nothing",
 				useful: useful.join(", ") || "Nothing",
+				rating: rating ? `${rating.value} (${rating.count})` : "None",
 				edit: { type: "link", label: "Edit", target: { kind: "content", collection, id, ...(locale && { locale }) } },
 				...(address &&
 					!/^https?:\/\/(?:localhost|127\.|\[::1\])/.test(address) && {
@@ -98,6 +103,7 @@ export async function recipesPage(ctx: Pick<RouteContext, "input" | "content" | 
 					{ key: "recipe", label: "Recipe" },
 					{ key: "entry", label: "In" },
 					{ key: "status", label: "Status", format: "badge" },
+					{ key: "rating", label: "Votes" },
 					{ key: "needed", label: "Google needs" },
 					{ key: "useful", label: "Worth adding" },
 					{ key: "edit", label: "", format: "element" },

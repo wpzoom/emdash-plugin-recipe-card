@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { safeJsonLdSerialize } from "emdash/page";
 import { createPlugin } from "../src/plugin.ts";
-import { check, DATA_VERSION, duration, findRecipes, isEmpty, LABELS, labels, look, readRecipe, recipeData, stampVersion } from "../src/recipe.ts";
+import { check, DATA_VERSION, duration, ENTRY_TAG, EXTRAS, findRecipes, isEmpty, isPartnerLink, LABELS, labels, look, readRecipe, recipeData, shopLink, stampVersion, STYLES, TOOLS } from "../src/recipe.ts";
 
 const image = (photo) => new URL(photo, "https://example.com").href;
+/** A step without marks. */
+const step = (text, photo = "") => ({ text, photo, timers: [], clip: null });
 const full = {
 	_type: "recipeCard",
 	_key: "a",
@@ -25,11 +27,13 @@ const full = {
 
 test("reads a full recipe", () => {
 	assert.deepEqual(readRecipe(full), {
+		id: "a",
 		title: "Lemon cake",
 		photo: "/_emdash/api/media/file/cake.jpg",
 		summary: "A soft cake.",
 		prepTime: 20,
 		cookTime: 45,
+		restTime: 0,
 		totalTime: 65,
 		servings: "8 slices",
 		ingredients: [
@@ -40,19 +44,22 @@ test("reads a full recipe", () => {
 			{
 				heading: "",
 				items: [
-					{ text: "Mix it all.", photo: "" },
-					{ text: "Bake it.", photo: "" },
-					{ text: "Let it cool.", photo: "https://cdn.example.com/bake.jpg" },
+					step("Mix it all."),
+					step("Bake it."),
+					step("Let it cool.", "https://cdn.example.com/bake.jpg"),
 				],
 			},
 		],
 		notes: ["Keeps for 3 days.", "Freezes well."],
+		equipment: [],
+		difficulty: "",
 		course: "Dessert",
 		cuisine: "French",
 		keywords: ["lemon", "easy"],
 		diets: [],
 		nutrition: [],
 		video: null,
+		social: [],
 	});
 });
 
@@ -99,11 +106,19 @@ test("what a recipe lacks", () => {
 });
 
 test("the look of the card", () => {
-	assert.deepEqual(look({}), { style: "simple", accent: null, servingsButtons: true, ingredientCheckboxes: true, cookMode: true });
-	assert.equal(look({ style: "panel" }).style, "panel");
-	assert.equal(look({ style: "panel" }, "photo").style, "photo");
-	assert.equal(look({ style: "panel" }, "same").style, "panel");
-	assert.equal(look({ style: "toString" }, {}).style, "simple");
+	const usual = { ...Object.fromEntries(Object.keys(TOOLS).map((tool) => [tool, true])), ...Object.fromEntries(Object.keys(EXTRAS).map((extra) => [extra, false])) };
+	assert.deepEqual(look({}), { style: "base", accent: null, radius: "8px", amazonTag: "", ...usual });
+	for (const style of Object.keys(STYLES)) assert.equal(look({ style }).style, style);
+	assert.equal(look({ style: "slate" }, "onyx").style, "onyx");
+	assert.equal(look({ style: "slate" }, "same").style, "slate");
+	assert.equal(look({ style: "toString" }, {}).style, "base");
+	// The names of 0.2.
+	assert.deepEqual(["simple", "panel", "photo"].map((style) => look({}, style).style), ["base", "slate", "modern"]);
+	assert.equal(look({ corners: "square" }).radius, "0px");
+	assert.equal(look({ corners: "constructor;" }).radius, "8px");
+	assert.equal(look({ amazonTag: "a b&c" }).amazonTag, "");
+	assert.equal(look({ style: "mint" }).accent.text, "#fff");
+	assert.equal(look({ style: "mint", accentColor: "#fc0" }).accent.color, "#ffcc00");
 	assert.equal(look({ cookMode: false }).cookMode, false);
 	assert.deepEqual(look({ accentColor: "#B3402E" }).accent, { color: "#b3402e", text: "#fff" });
 	assert.deepEqual(look({ accentColor: "fc0" }).accent, { color: "#ffcc00", text: "#000" });
@@ -144,8 +159,8 @@ test("pasted bullets, numbers and line ends are cleaned", () => {
 test("a heading holds until the next one", async () => {
 	const recipe = readRecipe({ title: "Pie", photo: "/a.jpg", steps: [{ text: "Heat the oven." }, { heading: "For the sauce:", text: "Mix." }, { text: "Boil.", photo: "/b.jpg" }, { heading: "To serve" }] });
 	assert.deepEqual(recipe.steps, [
-		{ heading: "", items: [{ text: "Heat the oven.", photo: "" }] },
-		{ heading: "For the sauce", items: [{ text: "Mix.", photo: "" }, { text: "Boil.", photo: "/b.jpg" }] },
+		{ heading: "", items: [step("Heat the oven.")] },
+		{ heading: "For the sauce", items: [step("Mix."), step("Boil.", "/b.jpg")] },
 		{ heading: "To serve", items: [] },
 	]);
 	assert.deepEqual((await recipeData(recipe, { image })).recipeInstructions, [
@@ -162,7 +177,7 @@ test("a photo is a web address or a file of the site", () => {
 	const photo = (value) => readRecipe({ photo: value }).photo;
 	for (const good of ["/a.jpg", "https://a.example/b.jpg?w=1", "http://a.example/b.jpg"]) assert.equal(photo(good), good);
 	for (const bad of ["javascript:alert(1)", "data:image/svg+xml,x", "//evil.example/a.jpg", "/\\evil.example/a.jpg", "a.jpg", "https://a b", "https://%", { src: "/a.jpg" }]) assert.equal(photo(bad), "", String(bad));
-	assert.deepEqual(readRecipe({ steps: [{ photo: "/a.jpg" }] }).steps, [{ heading: "", items: [{ text: "", photo: "/a.jpg" }] }]);
+	assert.deepEqual(readRecipe({ steps: [{ photo: "/a.jpg" }] }).steps, [{ heading: "", items: [step("", "/a.jpg")] }]);
 });
 
 test("very long values are read quickly and kept whole", async () => {
@@ -175,6 +190,39 @@ test("very long values are read quickly and kept whole", async () => {
 	assert.equal(data.description, "a b");
 	assert.equal(data.recipeIngredient.length, 20_000);
 	assert.equal(data.keywords, undefined);
+});
+
+test("equipment, social links and marks in the steps", async () => {
+	const recipe = readRecipe({
+		...full,
+		restTime: 30,
+		difficulty: "Easy",
+		equipment: [{ name: "Pan", link: "www.amazon.com/dp/B1" }, { name: "Bowl", link: "javascript:alert(1)//a.b" }, { link: "https://example.com/x" }, null],
+		social: "https://www.instagram.com/p/x/ tiktok.com/@a/video/1\njavascript:alert(1)\nhttps://evil.example/instagram.com\nhttps://ro.pinterest.com/pin/1\nhttps://www.instagram.com/p/x/",
+		steps: [{ text: 'Whisk. [clip 1:05-1:40]\nSimmer. [timer 25 min "Rice"] [clip 2:00]\nServe.' }],
+		video: "https://youtu.be/dQw4w9WgXcQ",
+		videoDate: "2026-02-28",
+	});
+	assert.deepEqual(recipe.equipment.map(({ name, link }) => [name, link]), [["Pan", "https://www.amazon.com/dp/B1"], ["Bowl", ""]]);
+	assert.deepEqual(recipe.social.map(({ network }) => network), ["instagram", "tiktok", "pinterest"]);
+	const url = "https://example.com/cake?a=1";
+	const data = await recipeData(recipe, { image, url, rating: { value: 4.5, count: 12 } });
+	assert.deepEqual(data.tool, [{ "@type": "HowToTool", name: "Pan" }, { "@type": "HowToTool", name: "Bowl" }]);
+	assert.deepEqual(data.aggregateRating, { "@type": "AggregateRating", ratingValue: 4.5, ratingCount: 12 });
+	assert.deepEqual(data.recipeInstructions.map(({ text }) => text), ["Whisk.", "Simmer.", "Serve."]);
+	assert.deepEqual(data.video.hasPart, [
+		{ "@type": "Clip", name: "Whisk.", startOffset: 65, endOffset: 100, url: `${url}&recipe-video=65` },
+		{ "@type": "Clip", name: "Simmer.", startOffset: 120, url: `${url}&recipe-video=120` },
+	]);
+	for (const rating of [null, undefined, { value: 0, count: 0 }]) assert.equal((await recipeData(recipe, { image, rating })).aggregateRating, undefined);
+	assert.deepEqual(check({ ...full, calories: 1, steps: [{ text: "Mix [timer soon]\nBeat [clip 0:10]" }], social: "nowhere", equipment: [{ name: "Pan", link: "shop" }] }).useful, ["Video for the steps with a clip", "Timer or clip in a step that can be read", "Equipment link that works", "Social address that can be read"]);
+});
+
+test("links to shops", () => {
+	assert.equal(shopLink("https://www.amazon.com/dp/B1?x=1", "me-20"), "https://www.amazon.com/dp/B1?x=1&tag=me-20");
+	for (const same of ["https://amzn.to/abc", "https://www.amazon.de/dp/B?tag=other", "https://amazon.example.com/", "https://notamazon.com/"]) assert.equal(shopLink(same, "me-20"), same);
+	assert.equal(shopLink("https://www.amazon.com/dp/B1", ""), "https://www.amazon.com/dp/B1");
+	assert.deepEqual(["https://amzn.to/abc", "https://www.amazon.de/dp/B?tag=o", "https://www.amazon.de/dp/B", "https://example.com/?tag=o"].map(isPartnerLink), [true, true, false, false]);
 });
 
 test("recipe data for search engines", async () => {
@@ -245,6 +293,7 @@ test("times in words", () => {
 	assert.equal(duration(45), "45 min");
 	assert.equal(duration(60, "en"), "1 hr");
 	assert.equal(duration(135, "en"), "2 hr 15 min");
+	assert.equal(duration(1.5, "en"), "1 min 30 sec");
 	assert.match(duration(75, "de"), /^1 Std\. 15 Min\.$/);
 	assert.equal(duration(5, "not a locale"), "5 min");
 });
@@ -257,8 +306,10 @@ test("the card's words", () => {
 
 test("the plugin adds the data to pages with a recipe only", async () => {
 	const plugin = createPlugin();
-	const run = async (data, page = {}, bylines = []) => {
+	const run = async (data, page = {}, bylines = [], votes = null, settings = {}) => {
 		const ctx = {
+			settings: { get: async (key) => settings[key] ?? null },
+			storage: { ratings: { get: async (key) => (votes instanceof Error ? Promise.reject(votes) : key === "posts/1" ? votes : null) } },
 			site: { url: "https://example.com/" },
 			content: { get: async () => data && { id: "1", data, publishedAt: "2026-01-02T00:00:00.000Z" } },
 			bylines: { getEntriesBylines: async () => [{ entryId: "1", bylines }] },
@@ -267,7 +318,13 @@ test("the plugin adds the data to pages with a recipe only", async () => {
 		return plugin.hooks["page:metadata"].handler(event, ctx);
 	};
 	const [one, ...rest] = await run({ content: [full] }, {}, [{ byline: { displayName: "Ana", websiteUrl: null } }]);
-	assert.equal(rest.length, 0);
+	assert.deepEqual(rest, [{ kind: "meta", name: ENTRY_TAG, content: "posts/1" }]);
+	assert.equal(one.graph.aggregateRating, undefined);
+	const votes = { recipes: { a: { sum: 9, count: 2 } } };
+	assert.equal((await run({ content: [full] }, {}, [], votes))[0].graph.aggregateRating.ratingValue, 4.5);
+	assert.equal((await run({ content: [full] }, {}, [], new Error("no table")))[0].graph.aggregateRating, undefined);
+	const [off, ...none] = await run({ content: [full] }, {}, [], votes, { ratings: false });
+	assert.deepEqual([off.graph.aggregateRating, none], [undefined, []]);
 	assert.equal(one.kind, "jsonld");
 	assert.equal(one.graph.author.name, "Ana");
 	assert.equal(one.graph.datePublished, "2026-01-02T00:00:00.000Z");
@@ -276,11 +333,15 @@ test("the plugin adds the data to pages with a recipe only", async () => {
 	const other = "https://other.example/_emdash/api/media/file/a.jpg";
 	assert.deepEqual((await run({ content: [{ ...full, photo: other }] }))[0].graph.image, [other]);
 	assert.equal((await run({ content: [full] }, { articleMeta: { author: "Bo" } }))[0].graph.author.name, "Bo");
-	assert.equal((await run({ content: [full, full] })).length, 2);
-	assert.deepEqual(await run({ content: [{ ...full, photo: "" }] }), []);
+	assert.equal((await run({ content: [full, full] })).length, 3);
+	assert.equal((await run({ content: [{ ...full, photo: "" }] })).some(({ kind }) => kind === "jsonld"), false);
 	assert.equal(await run({ content: [] }), null);
 	assert.equal(await run(null), null);
 	assert.equal(await run({ content: [full] }, { kind: "custom" }), null);
+
+	const deleted = [];
+	for (const permanent of [false, true]) await plugin.hooks["content:afterDelete"].handler({ id: "1", collection: "posts", permanent }, { storage: { ratings: { delete: async (key) => deleted.push([key, permanent]) } } });
+	assert.deepEqual(deleted, [["posts/1", true]]);
 
 	const saved = await plugin.hooks["content:beforeSave"].handler({ content: { title: "Post", content: [full] } });
 	assert.equal(saved.title, "Post");

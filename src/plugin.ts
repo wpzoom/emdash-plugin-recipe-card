@@ -1,7 +1,8 @@
 import { definePlugin, type PluginContext } from "emdash";
 import manifest from "../package.json" with { type: "json" };
 import { recipesPage } from "./page.ts";
-import { BLOCK, DIETS, findRecipes, IMAGE_WIDTH, LABELS, NUTRIENTS, readRecipe, recipeData, stampVersion, STYLES, TOOLS, type Diet, type Nutrient } from "./recipe.ts";
+import { average, entryKey, readRatings, vote } from "./ratings.ts";
+import { BLOCK, CORNERS, DIETS, ENTRY_TAG, EXTRAS, findRecipes, IMAGE_WIDTH, JUMP, LABELS, NUTRIENTS, readRecipe, recipeData, stampVersion, STYLES, TOOLS, type Diet, type Nutrient } from "./recipe.ts";
 
 /**
  * Full address of a photo, cut to a size for search engines.
@@ -34,6 +35,7 @@ export function createPlugin() {
 		id: "recipe-card",
 		version: manifest.version,
 		capabilities: ["content:read", "content:write", "content:revisions:read", "bylines:read", "schema:read"],
+		storage: { ratings: { indexes: [] } },
 		hooks: {
 			"content:beforeSave": async ({ content }) => {
 				const stamped = stampVersion(content);
@@ -46,7 +48,13 @@ export function createPlugin() {
 				const found = findRecipes(entry?.data).map(readRecipe);
 				if (!entry || !found.length) return null;
 
-				const [credits] = (await ctx.bylines?.getEntriesBylines(collection, [entry.id])) ?? [];
+				const key = entryKey(collection, entry.id);
+				const [[credits], rated] = await Promise.all([
+					ctx.bylines?.getEntriesBylines(collection, [entry.id]).then((all) => all ?? []) ?? [],
+					ctx.settings.get<boolean>("ratings").then((on) => on !== false),
+				]);
+				// A page without its votes is better than no recipe data.
+				const votes = rated ? await ctx.storage.ratings!.get(key).catch(() => null) : null;
 				const authors = (credits?.bylines ?? []).map(({ byline }) => ({ name: byline.displayName, url: byline.websiteUrl }));
 				if (!authors.length && page.articleMeta?.author) authors.push({ name: page.articleMeta.author, url: null });
 				const siteUrl = origin(ctx.site.url) ?? origin(page.siteUrl) ?? new URL(page.url).origin;
@@ -57,22 +65,37 @@ export function createPlugin() {
 							authors,
 							published: page.articleMeta?.publishedTime ?? entry.publishedAt,
 							image: (photo, height) => imageFor(photo, height, siteUrl),
+							url: URL.canParse(page.canonical ?? "") ? page.canonical! : page.url,
+							rating: recipe.id ? average(votes, recipe.id) : null,
 						}),
 					),
 				);
-				return graphs.filter((graph) => graph !== null).map((graph) => ({ kind: "jsonld" as const, graph }));
+				return [
+					...graphs.filter((graph) => graph !== null).map((graph) => ({ kind: "jsonld" as const, graph })),
+					...(rated ? [{ kind: "meta" as const, name: ENTRY_TAG, content: key }] : []),
+				];
+			},
+			"content:afterDelete": async ({ id, collection, permanent }, ctx) => {
+				// From the trash an entry can come back.
+				if (permanent) await ctx.storage.ratings!.delete(entryKey(collection, id));
 			},
 		},
 		routes: {
 			// EmDash asks this for what is on the plugin's page in the admin. Its list names drafts, so it is for people who may read those.
 			admin: { methods: ["POST"], permission: "content:read_drafts", handler: (ctx) => recipesPage(ctx) },
+			// For readers, so without signing in. They give numbers of votes and nothing about voters.
+			ratings: { methods: ["GET"], public: true, handler: (ctx) => readRatings(ctx) },
+			vote: { methods: ["POST"], public: true, handler: (ctx) => vote(ctx) },
 		},
 		admin: {
 			pages: [{ path: "/", label: "Recipes", icon: "cooking-pot" }],
 			settingsSchema: {
-				style: { type: "select", label: "Card style", description: "A recipe can have its own.", options: options(STYLES), default: "simple" },
-				accentColor: { type: "string", label: "Accent colour", description: "For buttons, ticked boxes and numbers, such as #b3402e. Leave it empty to use the colours of the site." },
+				style: { type: "select", label: "Card style", description: "A recipe can have its own.", options: options(STYLES), default: "base" },
+				accentColor: { type: "string", label: "Accent colour", description: "For buttons, ticked boxes and numbers, such as #b3402e. Leave it empty for the usual colours of the style, or of the site." },
+				corners: { type: "select", label: "Corners", options: options(CORNERS), default: "rounded" },
 				...Object.fromEntries(Object.entries(TOOLS).map(([key, label]) => [key, { type: "boolean" as const, label, default: true }])),
+				...Object.fromEntries(Object.entries(EXTRAS).map(([key, label]) => [key, { type: "boolean" as const, label, default: false }])),
+				amazonTag: { type: "string", label: "Amazon partner tag", description: "Added to links to Amazon in the equipment, such as mysite-20. Only if you are in their programme." },
 				...Object.fromEntries(
 					Object.entries(LABELS).map(([key, usual], i) => [
 						key,
@@ -97,6 +120,7 @@ export function createPlugin() {
 						{ type: "text_input", action_id: "summary", label: "Summary", multiline: true },
 						{ type: "number_input", action_id: "prepTime", label: "Prep time in minutes", min: 0 },
 						{ type: "number_input", action_id: "cookTime", label: "Cook time in minutes", min: 0 },
+						{ type: "number_input", action_id: "restTime", label: "Rest time in minutes, for cooling or rising", min: 0 },
 						{ type: "number_input", action_id: "totalTime", label: "Total time in minutes", min: 0 },
 						{ type: "text_input", action_id: "servings", label: "Servings", placeholder: "4, or 12 cookies" },
 						{
@@ -114,11 +138,23 @@ export function createPlugin() {
 							fields: [
 								// First, because EmDash titles the row with the first text, and a long one stretches the form past its edge.
 								{ type: "text_input", action_id: "heading", label: "Heading above these steps, if they need one", placeholder: "For the sauce" },
-								{ type: "text_input", action_id: "text", label: "What to do. Several lines make several steps.", multiline: true },
+								{ type: "text_input", action_id: "text", label: "What to do. Several lines make several steps. Add [clip 1:05-1:40] for a moment in the video, or [timer 25 min] for your own timer.", multiline: true },
 								{ type: "media_picker", action_id: "photo", label: "Photo", mime_type_filter: "image/" },
 							],
 						},
 						{ type: "text_input", action_id: "notes", label: "Notes", multiline: true },
+						{
+							type: "repeater",
+							action_id: "equipment",
+							label: "Equipment",
+							item_label: "item",
+							fields: [
+								{ type: "text_input", action_id: "name", label: "Name", placeholder: "Cast iron pan" },
+								{ type: "text_input", action_id: "link", label: "Address of a shop page, if you have one", placeholder: "https://" },
+								{ type: "media_picker", action_id: "photo", label: "Photo", mime_type_filter: "image/" },
+							],
+						},
+						{ type: "text_input", action_id: "difficulty", label: "Difficulty", placeholder: "Easy" },
 						{ type: "text_input", action_id: "course", label: "Course", placeholder: "Dessert" },
 						{ type: "text_input", action_id: "cuisine", label: "Cuisine", placeholder: "Italian" },
 						{
@@ -136,8 +172,17 @@ export function createPlugin() {
 						),
 						{ type: "text_input", action_id: "video", label: "Video, the address of its YouTube or Vimeo page", placeholder: "https://www.youtube.com/watch?v=..." },
 						{ type: "text_input", action_id: "videoDate", label: "Day the video was put online (Google needs it)", placeholder: "2026-12-31" },
+						{ type: "text_input", action_id: "social", label: "This recipe on Instagram, TikTok, YouTube, Facebook or Pinterest, one address per line", multiline: true },
 						{ type: "select", action_id: "style", label: "Card style for this recipe", options: [{ label: "Same as in the settings", value: "same" }, ...options(STYLES)] },
 					],
+				},
+				{
+					type: JUMP,
+					label: "Jump to recipe",
+					icon: "link",
+					category: "Recipes",
+					description: "A button for the top of the post, down to the recipe card",
+					fields: [{ type: "text_input", action_id: "label", label: "Text on the button, if not the usual one", placeholder: LABELS.jumpLabel }],
 				},
 			],
 		},

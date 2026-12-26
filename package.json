@@ -1,7 +1,7 @@
 {
   "name": "emdash-plugin-recipe-card",
-  "version": "0.2.0",
-  "description": "Recipe card for EmDash sites: a block with adjustable servings, nutrition, video, a print button and recipe data for Google.",
+  "version": "0.3.0",
+  "description": "Recipe card for EmDash sites: a block in eight styles, with timers, star ratings, step-by-step cooking, adjustable servings, printing and recipe data for Google.",
   "keywords": [
     "emdash",
     "emdash-plugin",
@@ -36,6 +36,7 @@
     "dist",
     "src/amounts.ts",
     "src/recipe.ts",
+    "src/time.ts",
     "src/astro"
   ],
   "scripts": {
@@ -56,5 +57,8 @@
     "react-dom": "19.2.4",
     "tsdown": "^0.20.0",
     "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "uqr": "^0.1.3"
   }
 }

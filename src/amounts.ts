@@ -103,6 +103,14 @@ export function scale(line: string, factor: number, locale?: string): string {
 	return result + line.slice(at);
 }
 
+const START = new RegExp(`^(?:${AMOUNT.source})\\s*(?:(?:${MEASURE.source.slice(1)})|(?:${CONTAINER.source.slice(1)}))?`, "iu");
+/** The amount an ingredient starts with and the rest of it: "2 cups" and " flour". */
+export function splitAmount(line: string): [amount: string, rest: string] {
+	const [found = "", first = ""] = START.exec(line) ?? [];
+	const amount = first && value(first) ? found.trimEnd() : "";
+	return [amount, line.slice(amount.length)];
+}
+
 /** Whether the ingredient changes with the servings. */
 export const scales = (line: string) => scale(line, 2) !== line;
 
