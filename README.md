@@ -1,49 +1,12 @@
-# Recipe card for EmDash
+# Recipe Card Plugin for EmDash
 
-A recipe card for posts and pages on an [EmDash](https://emdashcms.com) site. Readers cook from it step by step, with timers, and print it. Search engines get the recipe as data.
+A plugin that adds a recipe card to posts and pages on an [EmDash](https://emdashcms.com) site. Readers cook from it step by step, with timers, and print it. Search engines get the recipe as data.
 
-![A recipe card with a photo, stars, times, ingredients, equipment and directions](screenshots/card.png)
-
-Needs EmDash 1.8 or newer.
-
-## For readers
-
-- Change the servings, and the amounts in the ingredients change along.
-- Tick off ingredients and steps. The ticks are still there after a reload.
-- **Start cooking** shows one step at a time on the whole screen, in large type, with the ingredients beside it.
-- Timers for the times in the steps. Several can run at once, and they go on after a reload or on another recipe.
-- Watch a single step in the recipe's video.
-- Rate the recipe with stars.
-- Copy the ingredients as a shopping list.
-- Print the recipe and nothing else, on as little paper as possible, with a QR code back to the page.
-- Share buttons, and an option to ask ChatGPT about the recipe.
-- Keep the screen on while cooking.
-
-![One step of a recipe on the whole screen, with a running timer](screenshots/cooking.png)
-
-## Eight styles
-
-Base, Slate, Modern, Onyx, Mint, Clean, Amber and Vibrant. Choose one for the site, or for a single recipe. Fonts and text colours come from the site, in light and dark mode. The accent colour and the corners are in the settings.
-
-![The eight card styles](screenshots/styles.png)
-
-<img src="screenshots/phone.png" width="480" alt="The recipe card on a phone"> <img src="screenshots/print.png" width="380" alt="The printed recipe">
-
-## For writers
-
-- A block in the editor: type `/recipe` and choose Recipe card. Nothing to add to the site's templates.
-- Title, photo, summary, prep, cook, rest and total time, servings, ingredients, steps with photos, equipment with links, notes, difficulty, course, cuisine, keywords, 11 diets, nutrition, a YouTube or Vimeo video and social links. Fill in what the recipe has. Empty fields are left out.
-- Headings inside the ingredients and the steps, such as "For the sauce".
-- A second block, **Jump to recipe**, for a link at the top of a long post.
-- Recipe data for Google (schema.org JSON-LD) in the page's head. It holds only what was filled in, and only votes that readers gave.
-- Every word on the card can be changed in the settings, for a site in another language.
-- The Recipes page in the admin lists every recipe with its votes, and what it still lacks for Google. Published recipes have a link to Google's own test.
-
-<img src="screenshots/recipes.png" width="820" alt="The Recipes page in the EmDash admin">
-
-<img src="screenshots/form.png" width="560" alt="The recipe form in the EmDash editor">
+![A recipe card with a photo, stars, times and ingredients](screenshots/card.png)
 
 ## Install
+
+Needs EmDash 1.8 or newer.
 
 ```bash
 npm install emdash-plugin-recipe-card
@@ -65,6 +28,43 @@ export default defineConfig({
 ```
 
 Restart or deploy the site.
+
+## For readers
+
+- Change the servings, and the amounts in the ingredients change along.
+- Tick off ingredients and steps. The ticks are still there after a reload.
+- **Start cooking** shows one step at a time on the whole screen, in large type, with the ingredients beside it.
+- Timers for the times in the steps. Several can run at once, and they go on after a reload or on another recipe.
+- Watch a single step in the recipe's video.
+- Rate the recipe with stars.
+- Copy the ingredients as a shopping list.
+- Print the recipe and nothing else, on as little paper as possible, with a QR code back to the page.
+- Share buttons, and an option to ask ChatGPT about the recipe.
+- Keep the screen on while cooking.
+
+![One step of a recipe on the whole screen, with a running timer](screenshots/cooking.png)
+
+## Eight styles
+
+Base, Slate, Modern, Onyx, Mint, Clean, Amber and Vibrant. Choose one for the site, or for a single recipe. Fonts and text colours come from the site, in light and dark mode. You pick the style, the accent colour and the corners from previews in the admin.
+
+![The eight card styles](screenshots/styles.png)
+
+<img src="screenshots/phone.png" width="420" alt="The recipe card on a phone"> <img src="screenshots/print.png" width="310" alt="The printed recipe">
+
+## For writers
+
+- A block in the editor: type `/recipe` and choose Recipe card. Nothing to add to the site's templates.
+- Title, photo, summary, prep, cook, rest and total time, servings, ingredients, steps with photos, equipment with links, notes, difficulty, course, cuisine, keywords, 11 diets, nutrition, a YouTube or Vimeo video and social links. Fill in what the recipe has. Empty fields are left out.
+- Headings inside the ingredients and the steps, such as "For the sauce".
+- A second block, **Jump to recipe**, for a link at the top of a long post.
+- Recipe data for Google (schema.org JSON-LD) in the page's head. It holds only what was filled in, and only votes that readers gave.
+- Every word on the card can be changed in the settings, for a site in another language.
+- The Recipes page in the admin lists every recipe with its votes, and what it still lacks for Google. Published recipes have a link to Google's own test.
+
+<img src="screenshots/recipes.png" width="820" alt="The Recipes page in the EmDash admin">
+
+<img src="screenshots/form.png" width="480" alt="The recipe form in the EmDash editor">
 
 ## Writing a recipe
 
@@ -109,6 +109,8 @@ Open **Card style** in the admin's menu, under Plugins. It shows all eight style
 
 One recipe can have its own style. Open its post and look for **Recipe card** beside the text. It is there once the post with the recipe has been saved.
 
+<img src="screenshots/panel.png" width="820" alt="A post in the EmDash editor, with the card styles to choose from beside it">
+
 The tools for readers and the words are in the plugin's settings: Plugins, then Recipe card. The Recipes page links to them.
 
 For more, set these in the site's CSS:
@@ -130,7 +132,7 @@ For more, set these in the site's CSS:
 | `--recipe-star` | Stars |
 | `--recipe-sticky-top` | How far from the top the bar on phones stays, for a site with a fixed header |
 
-Set the accent colour in the settings, where the text on it is chosen to stay readable. Every part also has a class that starts with `recipe-block`.
+Set the accent colour on the Card style page, where the text on it is chosen to stay readable. Every part also has a class that starts with `recipe-block`.
 
 A theme can place the link to the recipe itself:
 

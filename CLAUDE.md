@@ -1,4 +1,4 @@
-# Recipe card for EmDash
+# Recipe Card Plugin for EmDash
 
 A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`. What it does and how a site uses it is in `README.md`.
 
