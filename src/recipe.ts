@@ -29,7 +29,43 @@ export interface SavedRecipe {
 	cuisine?: string;
 	/** Separated by commas. */
 	keywords?: string;
+	vegetarian?: boolean;
+	vegan?: boolean;
+	glutenFree?: boolean;
+	dairyFree?: boolean;
+	/** For one serving. Text, because EmDash's number field takes no decimals: "2.5". Sodium in milligrams, the rest in grams. */
+	calories?: number;
+	fat?: string;
+	saturatedFat?: string;
+	carbs?: string;
+	fiber?: string;
+	sugar?: string;
+	protein?: string;
+	sodium?: string;
+	/** Address of a YouTube or Vimeo page. */
+	video?: string;
+	/** "2026-12-31". */
+	videoDate?: string;
+	/** One of STYLES, or "same" for the one in the settings. */
+	style?: string;
 }
+
+/** Schema.org has no diet for dairy-free, so that one is only shown. */
+export const DIETS = { vegetarian: "VegetarianDiet", vegan: "VeganDiet", glutenFree: "GlutenFreeDiet", dairyFree: "" };
+/** Unit, and the name at schema.org. */
+export const NUTRIENTS = {
+	calories: ["kcal", "calories"],
+	fat: ["g", "fatContent"],
+	saturatedFat: ["g", "saturatedFatContent"],
+	carbs: ["g", "carbohydrateContent"],
+	fiber: ["g", "fiberContent"],
+	sugar: ["g", "sugarContent"],
+	protein: ["g", "proteinContent"],
+	sodium: ["mg", "sodiumContent"],
+} as const;
+export type Diet = keyof typeof DIETS;
+export type Nutrient = keyof typeof NUTRIENTS;
+const keys = <T extends object>(of: T) => Object.keys(of) as Array<keyof T>;
 
 export interface Recipe {
 	title: string;
@@ -45,6 +81,10 @@ export interface Recipe {
 	course: string;
 	cuisine: string;
 	keywords: string[];
+	diets: Diet[];
+	nutrition: Array<{ name: Nutrient; amount: number }>;
+	/** Address for the player, of the still image if it is known, and the day it was put online. */
+	video: { player: string; image: string; date: string } | null;
 }
 
 type Json = Record<string, unknown>;
@@ -70,6 +110,41 @@ const photo = (value: unknown) => {
 	const url = text(value);
 	return /^(https?:\/\/|\/(?![/\\]))[^\s\\]+$/i.test(url) && URL.canParse(url, "https://site.example") ? url : "";
 };
+
+/** "12", "2.5 g" or "1,200 mg", or null for anything else. Zero counts: "0 g sugar" says something. */
+const amount = (value: unknown, unit: string) => {
+	const [, number] = new RegExp(`^(\\d{1,6}(?:[.,]\\d{1,3})?)\\s*(?:${unit})?$`, "i").exec(text(value)) ?? [];
+	if (!number) return null;
+	return Number(/^[1-9]\d{0,2},\d{3}$/.test(number) ? number.replace(",", "") : number.replace(",", "."));
+};
+
+const day = (value: unknown) => {
+	const date = text(value);
+	return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date) ? date : "";
+};
+
+/** The player for a video's address, as people copy it from the browser or the share button. */
+function video(address: unknown, date: unknown): Recipe["video"] {
+	const typed = text(address);
+	const full = /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
+	if (!typed || !URL.canParse(full)) return null;
+	const url = new URL(full);
+	const host = url.hostname.replace(/^(?:www|m|music|player)\./, "");
+	const path = url.pathname.split("/").filter(Boolean);
+	if (host === "youtu.be" || host === "youtube.com" || host === "youtube-nocookie.com") {
+		const id = host === "youtu.be" ? path[0] : path[0] === "watch" ? url.searchParams.get("v") : ["embed", "shorts", "live", "v"].includes(path[0]!) ? path[1] : "";
+		if (!id || !/^[\w-]{11}$/.test(id)) return null;
+		return { player: `https://www.youtube-nocookie.com/embed/${id}`, image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, date: day(date) };
+	}
+	if (host === "vimeo.com") {
+		const at = path.findIndex((part) => /^\d{5,}$/.test(part));
+		if (at < 0) return null;
+		// Unlisted videos have a second code.
+		const code = url.searchParams.get("h") ?? path[at + 1] ?? "";
+		return { player: `https://player.vimeo.com/video/${path[at]}?${/^[\da-f]+$/i.test(code) ? `h=${code}&` : ""}dnt=1`, image: "", date: day(date) };
+	}
+	return null;
+}
 
 /** Lists are often pasted with their bullets and numbers. */
 const BULLET = /^(?:[-*•▢☐◦‣·]|\[[ x]?\])\s+/i;
@@ -125,6 +200,12 @@ export function readRecipe(saved: unknown): Recipe {
 		course: line(block.course),
 		cuisine: line(block.cuisine),
 		keywords: [...keywords.values()],
+		diets: keys(DIETS).filter((diet) => block[diet] === true),
+		nutrition: keys(NUTRIENTS).flatMap((name) => {
+			const found = amount(block[name], name === "calories" ? "k?cal|calories" : NUTRIENTS[name][0]);
+			return found === null ? [] : [{ name, amount: found }];
+		}),
+		video: video(block.video, block.videoDate),
 	};
 }
 
@@ -205,6 +286,7 @@ export async function recipeData(recipe: Recipe, page: Page): Promise<Json | nul
 		}),
 	);
 	const photos = await Promise.all(IMAGE_HEIGHTS.map((height) => page.image(recipe.photo, height)));
+	const diets = recipe.diets.filter((diet) => DIETS[diet]).map((diet) => `https://schema.org/${DIETS[diet]}`);
 	return {
 		"@context": "https://schema.org",
 		"@type": "Recipe",
@@ -222,6 +304,82 @@ export async function recipeData(recipe: Recipe, page: Page): Promise<Json | nul
 		...(recipe.keywords.length && { keywords: recipe.keywords.join(", ") }),
 		...(ingredients.length && { recipeIngredient: ingredients }),
 		...(steps.flat().length && { recipeInstructions: steps.flat() }),
+		...(diets.length && { suitableForDiet: diets }),
+		// Google does not accept values for one serving without the number of servings.
+		...(recipe.nutrition.length &&
+			recipe.servings && {
+				nutrition: {
+					"@type": "NutritionInformation",
+					...Object.fromEntries(recipe.nutrition.map(({ name, amount }) => [NUTRIENTS[name][1], `${amount} ${name === "calories" ? "calories" : NUTRIENTS[name][0]}`])),
+				},
+			}),
+		// Google requires the date, and only the owner knows it.
+		...(recipe.video?.date && {
+			video: {
+				"@type": "VideoObject",
+				name: recipe.title,
+				...(recipe.summary && { description: recipe.summary }),
+				thumbnailUrl: recipe.video.image || photos[0],
+				uploadDate: recipe.video.date,
+				embedUrl: recipe.video.player,
+			},
+		}),
+	};
+}
+
+/** What a saved recipe lacks for a full result in Google: `needed` keeps it out, `useful` makes it better. In words for the admin. */
+export function check(saved: unknown) {
+	const recipe = readRecipe(saved);
+	const block = isObject(saved) ? saved : {};
+	const pick = (list: Array<[missing: unknown, words: string]>) => list.filter(([missing]) => missing).map(([, words]) => words);
+	const unread = (key: string) => line(block[key]) !== "";
+	return {
+		needed: pick([
+			[!recipe.title, "Title"],
+			[!recipe.photo, "Photo"],
+		]),
+		useful: pick([
+			[!recipe.ingredients.some((group) => group.items.length), "Ingredients"],
+			[!recipe.steps.some((group) => group.items.some((step) => step.text)), "Steps"],
+			[!recipe.summary, "Summary"],
+			[!recipe.totalTime && !(recipe.prepTime && recipe.cookTime), "Total time"],
+			[!recipe.servings, "Servings"],
+			[!recipe.course, "Course"],
+			[!recipe.cuisine, "Cuisine"],
+			[!recipe.keywords.length, "Keywords"],
+			[!recipe.nutrition.some(({ name }) => name === "calories"), "Calories"],
+			[recipe.video && !recipe.video.date, "Date of the video"],
+			[!recipe.video && unread("video"), "Video address that works"],
+			...keys(NUTRIENTS).map((name): [unknown, string] => [name !== "calories" && unread(name) && !recipe.nutrition.some((entry) => entry.name === name), `${LABELS[`${name}Label`]} as a number`]),
+		]),
+	};
+}
+
+/** The looks a card can have. The first one is used when nothing was chosen. */
+export const STYLES = { simple: "Simple", panel: "Ingredients on a panel", photo: "Large photo on top" };
+export type Style = keyof typeof STYLES;
+
+/** What the settings page can switch off. */
+export const TOOLS = {
+	servingsButtons: "Readers can change the servings",
+	ingredientCheckboxes: "Readers can tick off ingredients",
+	cookMode: "Readers can keep the screen on while they cook",
+};
+
+/** The saved settings, with the usual one where nothing was saved. */
+export function look(saved: Json, recipeStyle?: unknown) {
+	const style = [recipeStyle, saved.style].find((name): name is Style => typeof name === "string" && Object.hasOwn(STYLES, name)) ?? "simple";
+	const [, hex] = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(text(saved.accentColor)) ?? [];
+	const long = hex?.length === 3 ? hex.replace(/./g, "$&$&") : hex;
+	// Black or white on the accent colour, whichever stands out more.
+	const light = (long?.match(/../g) ?? [])
+		.map((part) => parseInt(part, 16) / 255)
+		.map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+		.reduce((sum, part, i) => sum + part * [0.2126, 0.7152, 0.0722][i]!, 0);
+	return {
+		style,
+		accent: long ? { color: `#${long.toLowerCase()}`, text: light > 0.179 ? "#000" : "#fff" } : null,
+		...(Object.fromEntries(keys(TOOLS).map((tool) => [tool, saved[tool] !== false])) as Record<keyof typeof TOOLS, boolean>),
 	};
 }
 
@@ -237,6 +395,24 @@ export const LABELS = {
 	courseLabel: "Course",
 	cuisineLabel: "Cuisine",
 	printLabel: "Print recipe",
+	cookModeLabel: "Keep the screen on",
+	moreLabel: "More servings",
+	lessLabel: "Fewer servings",
+	dietLabel: "Diet",
+	vegetarianLabel: "Vegetarian",
+	veganLabel: "Vegan",
+	glutenFreeLabel: "Gluten-free",
+	dairyFreeLabel: "Dairy-free",
+	videoLabel: "Video",
+	nutritionLabel: "Nutrition per serving",
+	caloriesLabel: "Calories",
+	fatLabel: "Fat",
+	saturatedFatLabel: "Saturated fat",
+	carbsLabel: "Carbohydrates",
+	fiberLabel: "Fiber",
+	sugarLabel: "Sugar",
+	proteinLabel: "Protein",
+	sodiumLabel: "Sodium",
 };
 
 /** The saved words, with the usual one where nothing was saved. */

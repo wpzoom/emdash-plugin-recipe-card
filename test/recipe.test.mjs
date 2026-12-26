@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { safeJsonLdSerialize } from "emdash/page";
 import { createPlugin } from "../src/plugin.ts";
-import { DATA_VERSION, duration, findRecipes, isEmpty, LABELS, labels, readRecipe, recipeData, stampVersion } from "../src/recipe.ts";
+import { check, DATA_VERSION, duration, findRecipes, isEmpty, LABELS, labels, look, readRecipe, recipeData, stampVersion } from "../src/recipe.ts";
 
 const image = (photo) => new URL(photo, "https://example.com").href;
 const full = {
@@ -50,7 +50,63 @@ test("reads a full recipe", () => {
 		course: "Dessert",
 		cuisine: "French",
 		keywords: ["lemon", "easy"],
+		diets: [],
+		nutrition: [],
+		video: null,
 	});
+});
+
+test("diets and nutrition", async () => {
+	const more = { ...full, vegetarian: true, vegan: false, dairyFree: true, calories: 380, fat: "12.5", saturatedFat: "6,5 g", carbs: " 56 g ", sugar: 0, protein: "a lot", sodium: "1,200 mg", fiber: "4 mg" };
+	const recipe = readRecipe(more);
+	assert.deepEqual(recipe.diets, ["vegetarian", "dairyFree"]);
+	assert.deepEqual(recipe.nutrition.map(({ name, amount }) => [name, amount]), [["calories", 380], ["fat", 12.5], ["saturatedFat", 6.5], ["carbs", 56], ["sugar", 0], ["sodium", 1200]]);
+	const data = await recipeData(recipe, { image });
+	assert.deepEqual(data.suitableForDiet, ["https://schema.org/VegetarianDiet"]);
+	assert.deepEqual(data.nutrition, { "@type": "NutritionInformation", calories: "380 calories", fatContent: "12.5 g", saturatedFatContent: "6.5 g", carbohydrateContent: "56 g", sugarContent: "0 g", sodiumContent: "1200 mg" });
+	assert.equal((await recipeData(readRecipe({ ...more, servings: "" }), { image })).nutrition, undefined);
+	assert.equal((await recipeData(readRecipe({ ...full, dairyFree: true }), { image })).suitableForDiet, undefined);
+	assert.deepEqual(check(more).useful, ["Fiber as a number", "Protein as a number"]);
+});
+
+test("videos", async () => {
+	const player = (video) => readRecipe({ video }).video?.player;
+	const youtube = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ";
+	for (const address of ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s", "youtube.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ?si=abc", "https://m.youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/embed/dQw4w9WgXcQ", "http://youtube.com/live/dQw4w9WgXcQ"]) assert.equal(player(address), youtube, address);
+	assert.equal(player("https://vimeo.com/76979871"), "https://player.vimeo.com/video/76979871?dnt=1");
+	assert.equal(player("https://vimeo.com/76979871/ab12cd34ef"), "https://player.vimeo.com/video/76979871?h=ab12cd34ef&dnt=1");
+	assert.equal(player("https://player.vimeo.com/video/76979871?h=ab12"), "https://player.vimeo.com/video/76979871?h=ab12&dnt=1");
+	for (const bad of ["", "soup", "https://youtube.com/", "https://youtube.com/@name", "https://youtube.com/watch?v=\"><script>", "https://evil.example/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.example/embed/dQw4w9WgXcQ", "javascript:alert(1)", "https://vimeo.com/about", {}]) assert.equal(player(bad), undefined, String(bad));
+
+	const link = "https://youtu.be/dQw4w9WgXcQ";
+	const data = async (more) => (await recipeData(readRecipe({ ...full, ...more }), { image })).video;
+	assert.deepEqual(await data({ video: link, videoDate: "2026-02-28" }), { "@type": "VideoObject", name: "Lemon cake", description: "A soft cake.", thumbnailUrl: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", uploadDate: "2026-02-28", embedUrl: youtube });
+	assert.equal((await data({ video: "https://vimeo.com/76979871", videoDate: "2026-02-28" })).thumbnailUrl, "https://example.com/_emdash/api/media/file/cake.jpg");
+	for (const videoDate of [undefined, "", "2026-02-30", "28.02.2026", "2026-13-01", "soon"]) assert.equal(await data({ video: link, videoDate }), undefined, videoDate);
+	assert.deepEqual(check({ ...full, calories: 1, video: link }).useful, ["Date of the video"]);
+	assert.deepEqual(check({ ...full, calories: 1, video: "soup" }).useful, ["Video address that works"]);
+});
+
+test("what a recipe lacks", () => {
+	assert.deepEqual(check({ ...full, calories: 200 }), { needed: [], useful: [] });
+	const empty = check({});
+	assert.deepEqual(empty.needed, ["Title", "Photo"]);
+	assert.deepEqual(empty.useful, ["Ingredients", "Steps", "Summary", "Total time", "Servings", "Course", "Cuisine", "Keywords", "Calories"]);
+	assert.ok(!check({ prepTime: 5, cookTime: 5 }).useful.includes("Total time"));
+	assert.ok(check({ prepTime: 5 }).useful.includes("Total time"));
+	assert.deepEqual(check(null), empty);
+});
+
+test("the look of the card", () => {
+	assert.deepEqual(look({}), { style: "simple", accent: null, servingsButtons: true, ingredientCheckboxes: true, cookMode: true });
+	assert.equal(look({ style: "panel" }).style, "panel");
+	assert.equal(look({ style: "panel" }, "photo").style, "photo");
+	assert.equal(look({ style: "panel" }, "same").style, "panel");
+	assert.equal(look({ style: "toString" }, {}).style, "simple");
+	assert.equal(look({ cookMode: false }).cookMode, false);
+	assert.deepEqual(look({ accentColor: "#B3402E" }).accent, { color: "#b3402e", text: "#fff" });
+	assert.deepEqual(look({ accentColor: "fc0" }).accent, { color: "#ffcc00", text: "#000" });
+	for (const bad of ["red", "#12", "#12345678", "url(x)", "#fff;color:red", 5]) assert.equal(look({ accentColor: bad }).accent, null, String(bad));
 });
 
 test("anything missing or of the wrong type reads as not filled in", () => {

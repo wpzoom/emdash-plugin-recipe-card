@@ -1,6 +1,7 @@
 import { definePlugin, type PluginContext } from "emdash";
 import manifest from "../package.json" with { type: "json" };
-import { BLOCK, findRecipes, IMAGE_WIDTH, LABELS, readRecipe, recipeData, stampVersion } from "./recipe.ts";
+import { recipesPage } from "./page.ts";
+import { BLOCK, DIETS, findRecipes, IMAGE_WIDTH, LABELS, NUTRIENTS, readRecipe, recipeData, stampVersion, STYLES, TOOLS, type Diet, type Nutrient } from "./recipe.ts";
 
 /**
  * Full address of a photo, cut to a size for search engines.
@@ -26,11 +27,13 @@ async function imageFor(photo: string, height: number, siteUrl: string) {
 
 const origin = (url?: string | null) => (url && URL.canParse(url) && /^https?:/i.test(url) ? new URL(url).origin : undefined);
 
+const options = (names: Record<string, string>) => Object.entries(names).map(([value, label]) => ({ value, label }));
+
 export function createPlugin() {
 	return definePlugin({
 		id: "recipe-card",
 		version: manifest.version,
-		capabilities: ["content:read", "content:write", "bylines:read"],
+		capabilities: ["content:read", "content:write", "bylines:read", "schema:read"],
 		hooks: {
 			"content:beforeSave": async ({ content }) => {
 				const stamped = stampVersion(content);
@@ -60,24 +63,34 @@ export function createPlugin() {
 				return graphs.filter((graph) => graph !== null).map((graph) => ({ kind: "jsonld" as const, graph }));
 			},
 		},
+		routes: {
+			// EmDash asks this for what is on the plugin's page in the admin. Its list names drafts, so it is for people who may read those.
+			admin: { methods: ["POST"], permission: "content:read_drafts", handler: (ctx) => recipesPage(ctx) },
+		},
 		admin: {
-			settingsSchema: Object.fromEntries(
-				Object.entries(LABELS).map(([key, usual], i) => [
-					key,
-					{
-						type: "string" as const,
-						label: `Your word for "${usual}"`,
-						...(!i && { description: "The words on the card, for example for a site in another language. Leave a field empty for the usual word." }),
-					},
-				]),
-			),
+			pages: [{ path: "/", label: "Recipes", icon: "cooking-pot" }],
+			settingsSchema: {
+				style: { type: "select", label: "Card style", description: "A recipe can have its own.", options: options(STYLES), default: "simple" },
+				accentColor: { type: "string", label: "Accent colour", description: "For buttons, ticked boxes and numbers, such as #b3402e. Leave it empty to use the colours of the site." },
+				...Object.fromEntries(Object.entries(TOOLS).map(([key, label]) => [key, { type: "boolean" as const, label, default: true }])),
+				...Object.fromEntries(
+					Object.entries(LABELS).map(([key, usual], i) => [
+						key,
+						{
+							type: "string" as const,
+							label: `Your word for "${usual}"`,
+							...(!i && { description: "The words on the card, for example for a site in another language. Leave a field empty for the usual word." }),
+						},
+					]),
+				),
+			},
 			portableTextBlocks: [
 				{
 					type: BLOCK,
 					label: "Recipe card",
 					icon: "form",
 					category: "Recipes",
-					description: "Ingredients, steps and times, with a print button",
+					description: "Ingredients, steps, times and nutrition, for cooking and for printing",
 					fields: [
 						{ type: "text_input", action_id: "title", label: "Recipe title" },
 						{ type: "media_picker", action_id: "photo", label: "Photo (Google needs one)", mime_type_filter: "image/" },
@@ -114,6 +127,16 @@ export function createPlugin() {
 							label: "Keywords for search engines, separated by commas. Not shown on the card.",
 							placeholder: "quick, summer",
 						},
+						...(Object.keys(DIETS) as Diet[]).map((diet) => ({ type: "toggle" as const, action_id: diet, label: LABELS[`${diet}Label`] })),
+						// Text for the grams: this form's number field refuses decimals.
+						...(Object.keys(NUTRIENTS) as Nutrient[]).map((name) =>
+							name === "calories"
+								? { type: "number_input" as const, action_id: name, label: "Calories in one serving", min: 0 }
+								: { type: "text_input" as const, action_id: name, label: `${LABELS[`${name}Label`]} in one serving, in ${NUTRIENTS[name][0] === "mg" ? "milligrams" : "grams"}` },
+						),
+						{ type: "text_input", action_id: "video", label: "Video, the address of its YouTube or Vimeo page", placeholder: "https://www.youtube.com/watch?v=..." },
+						{ type: "text_input", action_id: "videoDate", label: "Day the video was put online (Google needs it)", placeholder: "2026-12-31" },
+						{ type: "select", action_id: "style", label: "Card style for this recipe", options: [{ label: "Same as in the settings", value: "same" }, ...options(STYLES)] },
 					],
 				},
 			],

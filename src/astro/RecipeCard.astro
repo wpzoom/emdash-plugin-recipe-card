@@ -1,7 +1,8 @@
 ---
 import { getPluginSettings } from "emdash";
 import { Image } from "emdash/ui";
-import { duration, isEmpty, labels, readRecipe, type SavedRecipe } from "../recipe.ts";
+import { countServings, decimal, scales } from "../amounts.ts";
+import { duration, isEmpty, labels, look, NUTRIENTS, readRecipe, type SavedRecipe } from "../recipe.ts";
 
 /** The "Recipe card" block inside a text. */
 interface Props {
@@ -11,9 +12,14 @@ const { node } = Astro.props;
 const recipe = readRecipe(node);
 if (isEmpty(recipe)) return;
 
-const words = labels(await getPluginSettings("recipe-card"));
+const settings = await getPluginSettings("recipe-card");
+const words = labels(settings);
+const { style, accent, servingsButtons, ingredientCheckboxes, cookMode } = look(settings, node.style);
 // Without a language Intl takes the server's.
-const time = (minutes: number) => minutes && duration(minutes, Astro.currentLocale ?? "en");
+const locale = Astro.currentLocale ?? "en";
+const time = (minutes: number) => minutes && duration(minutes, locale);
+// Only where there is a number to change and an amount that goes along.
+const servings = servingsButtons && recipe.ingredients.some((group) => group.items.some(scales)) ? countServings(recipe.servings) : null;
 // A step with only a photo is not numbered.
 let number = 0;
 const steps = recipe.steps.map(({ heading, items }) => ({ heading, items: items.map((step) => ({ ...step, number: step.text ? ++number : number })) }));
@@ -21,17 +27,23 @@ const facts = [
 	[words.prepTimeLabel, time(recipe.prepTime)],
 	[words.cookTimeLabel, time(recipe.cookTime)],
 	[words.totalTimeLabel, time(recipe.totalTime)],
-	[words.servingsLabel, recipe.servings],
+	[words.servingsLabel, recipe.servings, servings],
 	[words.courseLabel, recipe.course],
 	[words.cuisineLabel, recipe.cuisine],
-].filter(([, value]) => value);
+	[words.dietLabel, recipe.diets.map((diet) => words[`${diet}Label`]).join(", ")],
+].filter(([, value]) => value) as Array<[string, string, typeof servings?]>;
+const photoSize = style === "photo" ? { width: 1200, height: 675, sizes: "(min-width: 900px) 860px, 100vw" } : { width: 720, height: 540, sizes: "(min-width: 700px) 360px, 100vw" };
 ---
 
-<section class="recipe-block" aria-label={recipe.title || undefined}>
+<section
+	class:list={["recipe-block", `recipe-block--${style}`, { "recipe-block--accent": accent }]}
+	style={accent ? `--recipe-accent:${accent.color};--recipe-on-accent:${accent.text}` : undefined}
+	aria-label={recipe.title || undefined}
+>
 	<div class="recipe-block__top">
 		{recipe.photo && (
 			<div class="recipe-block__photo">
-				<Image image={recipe.photo} alt={recipe.title} width={720} height={540} sizes="(min-width: 700px) 360px, 100vw" />
+				<Image image={recipe.photo} alt={recipe.title} {...photoSize} />
 			</div>
 		)}
 		<div class="recipe-block__intro">
@@ -39,14 +51,31 @@ const facts = [
 			{recipe.summary && <p class="recipe-block__summary">{recipe.summary}</p>}
 			{facts.length > 0 && (
 				<dl class="recipe-block__facts">
-					{facts.map(([name, value]) => (
+					{facts.map(([name, value, count]) => (
 						<div>
-							<dt>{name}</dt> <dd>{value}</dd>
+							<dt>{name}</dt> {count ? (
+								<dd>
+									{count.before}
+									<span class="recipe-block__count">
+										<button type="button" value="-1" aria-label={words.lessLabel}>−</button>
+										<input type="number" min="1" max="9999" step="1" value={count.count} aria-label={words.servingsLabel} autocomplete="off" />
+										<button type="button" value="1" aria-label={words.moreLabel}>+</button>
+									</span>
+									<span class="recipe-block__after">{count.after}</span>
+								</dd>
+							) : <dd>{value}</dd>}
 						</div>
 					))}
 				</dl>
 			)}
-			<button type="button" class="recipe-block__print">{words.printLabel}</button>
+			<div class="recipe-block__tools">
+				<button type="button" class="recipe-block__print">{words.printLabel}</button>
+				{cookMode && recipe.steps.length > 0 && (
+					<label class="recipe-block__awake" hidden>
+						<input type="checkbox" role="switch" autocomplete="off" /> {words.cookModeLabel}
+					</label>
+				)}
+			</div>
 		</div>
 	</div>
 	{recipe.ingredients.length + recipe.steps.length > 0 && (
@@ -57,7 +86,17 @@ const facts = [
 					{recipe.ingredients.map((group) => (
 						<>
 							{group.heading && <h4 class="recipe-block__group">{group.heading}</h4>}
-							{group.items.length > 0 && <ul>{group.items.map((item) => <li>{item}</li>)}</ul>}
+							{group.items.length > 0 && (
+								<ul class:list={{ "recipe-block__checks": ingredientCheckboxes }}>
+									{group.items.map((item) => (
+										<li>
+											{ingredientCheckboxes ? (
+												<label><input type="checkbox" /><span class="recipe-block__item">{item}</span></label>
+											) : <span class="recipe-block__item">{item}</span>}
+										</li>
+									))}
+								</ul>
+							)}
 						</>
 					))}
 				</div>
@@ -84,16 +123,43 @@ const facts = [
 			)}
 		</div>
 	)}
+	{recipe.video && (
+		<div class="recipe-block__video">
+			<h3 class="recipe-block__heading">{words.videoLabel}</h3>
+			{/* YouTube does not play without knowing which site it is on. */}
+			<iframe
+				src={recipe.video.player}
+				title={[words.videoLabel, recipe.title].filter(Boolean).join(": ")}
+				loading="lazy"
+				referrerpolicy="strict-origin-when-cross-origin"
+				allow="fullscreen; encrypted-media; picture-in-picture"
+				allowfullscreen></iframe>
+		</div>
+	)}
 	{recipe.notes.length > 0 && (
 		<div class="recipe-block__notes">
 			<h3 class="recipe-block__heading">{words.notesLabel}</h3>
 			{recipe.notes.map((note) => <p>{note}</p>)}
 		</div>
 	)}
+	{recipe.nutrition.length > 0 && (
+		<div class="recipe-block__nutrition">
+			<h3 class="recipe-block__heading">{words.nutritionLabel}</h3>
+			<dl class="recipe-block__facts">
+				{recipe.nutrition.map(({ name, amount }) => (
+					<div>
+						<dt>{words[`${name}Label`]}</dt> <dd>{decimal(amount, 2, locale)} {NUTRIENTS[name][0]}</dd>
+					</div>
+				))}
+			</dl>
+		</div>
+	)}
 </section>
 
 <script>
+	import "./awake.ts";
 	import "./print.ts";
+	import "./servings.ts";
 </script>
 
 {/* Fonts and colours are the site's. Two classes each, so the site's own rules for lists, headings and images in text do not get in. */}
@@ -117,24 +183,41 @@ const facts = [
 	.recipe-block .recipe-block__facts > div { margin: 0; padding: 0; }
 	.recipe-block .recipe-block__facts :is(dt, dd) { display: inline; margin: 0; padding: 0; }
 	.recipe-block .recipe-block__facts dt { font-weight: 600; }
-	.recipe-block .recipe-block__print { display: block; width: fit-content; margin: 18px 0 0; cursor: pointer; }
+	.recipe-block .recipe-block__count { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: 4px; vertical-align: baseline; }
+	.recipe-block .recipe-block__count button { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 6px; background: none; color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+	/* As wide as a number of three digits. The browser's own arrows go, because there are buttons. */
+	.recipe-block .recipe-block__count input { box-sizing: border-box; width: 2.6em; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; line-height: 1; text-align: center; appearance: textfield; }
+	.recipe-block .recipe-block__count input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+	.recipe-block .recipe-block__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: 18px 0 0; }
+	.recipe-block .recipe-block__print { display: block; width: fit-content; margin: 0; cursor: pointer; }
+	.recipe-block .recipe-block__awake { display: flex; align-items: center; gap: 8px; margin: 0; font: inherit; cursor: pointer; }
+	.recipe-block .recipe-block__awake[hidden] { display: none; }
+	.recipe-block input[type="checkbox"] { flex: none; appearance: auto; width: 18px; height: 18px; margin: 0; accent-color: var(--recipe-accent, auto); cursor: pointer; }
 	/* Easy to overrule with the site's own rules for buttons. */
 	:where(.recipe-block__print) { padding: 9px 18px; border: 1px solid currentColor; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 600; line-height: 1.3; }
+	:where(.recipe-block--accent .recipe-block__print) { border-color: var(--recipe-accent); background: var(--recipe-accent); color: var(--recipe-on-accent); }
 	@media (scripting: none) {
-		.recipe-block .recipe-block__print { display: none; }
+		.recipe-block :is(.recipe-block__print, .recipe-block__count button) { display: none; }
+		.recipe-block .recipe-block__count input { pointer-events: none; }
 	}
 	.recipe-block .recipe-block__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin: 28px 0 0; }
 	.recipe-block .recipe-block__heading { margin: 0 0 10px; font-size: 1.25em; line-height: 1.3; }
 	.recipe-block .recipe-block__group { margin: 18px 0 6px; font-size: 1em; line-height: 1.4; font-weight: 600; }
 	.recipe-block .recipe-block__heading + .recipe-block__group { margin-top: 0; }
 	.recipe-block :is(.recipe-block__ingredients ul, .recipe-block__steps ol) { margin: 0; padding: 0; padding-inline-start: 1.3em; list-style: disc; }
+	.recipe-block .recipe-block__ingredients .recipe-block__checks { padding: 0; list-style: none; }
+	.recipe-block .recipe-block__checks label { display: flex; align-items: flex-start; gap: 10px; margin: 0; font: inherit; cursor: pointer; }
+	.recipe-block .recipe-block__checks input { font: inherit; line-height: inherit; margin-top: calc((1lh - 18px) / 2); }
+	.recipe-block .recipe-block__checks input:checked + span { opacity: 0.6; text-decoration: line-through; }
 	.recipe-block .recipe-block__steps ol { padding-inline-start: 1.7em; list-style: decimal; }
 	.recipe-block :is(.recipe-block__ingredients, .recipe-block__steps) li { margin: 0 0 6px; padding: 0; line-height: 1.5; }
 	.recipe-block .recipe-block__steps li { margin-bottom: 14px; padding-inline-start: 4px; }
 	.recipe-block .recipe-block__steps li::marker { font-weight: 600; }
 	.recipe-block .recipe-block__steps .recipe-block__picture { list-style: none; }
 	.recipe-block .recipe-block__steps img { display: block; width: 100%; max-width: 440px; height: auto; margin: 10px 0 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
-	.recipe-block .recipe-block__notes { margin: 28px 0 0; }
+	.recipe-block :is(.recipe-block__video, .recipe-block__notes, .recipe-block__nutrition) { margin: 28px 0 0; }
+	.recipe-block .recipe-block__video iframe { display: block; width: 100%; height: auto; margin: 0; border: 0; border-radius: 6px; aspect-ratio: 16 / 9; }
+	.recipe-block .recipe-block__nutrition .recipe-block__facts { margin: 0; }
 	.recipe-block .recipe-block__notes p { margin: 0 0 8px; }
 
 	@container (min-width: 520px) {
@@ -145,12 +228,53 @@ const facts = [
 		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 36px; }
 	}
 
+	/* Ingredients on a panel, and numbers in circles. */
+	.recipe-block--panel .recipe-block__ingredients { box-sizing: border-box; align-self: start; padding: 20px; border-radius: 8px; background: color-mix(in srgb, var(--recipe-accent, currentColor) 8%, transparent); }
+	.recipe-block--panel .recipe-block__ingredients ul { margin-bottom: 0; }
+	.recipe-block--panel .recipe-block__ingredients li:last-child { margin-bottom: 0; }
+	.recipe-block.recipe-block--panel .recipe-block__steps ol { padding: 0; list-style: none; }
+	.recipe-block.recipe-block--panel .recipe-block__steps li { position: relative; min-height: 30px; margin-bottom: 18px; padding: 3px 0 0; padding-inline-start: 44px; }
+	.recipe-block--panel .recipe-block__steps li:not(.recipe-block__picture)::before { content: attr(value); position: absolute; inset-block-start: 0; inset-inline-start: 0; display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border: 1.5px solid var(--recipe-accent, currentColor); border-radius: 50%; background: var(--recipe-accent, transparent); color: var(--recipe-on-accent, inherit); font-size: 14px; font-weight: 600; line-height: 1; }
+
+	/* Large photo on top, from edge to edge. */
+	.recipe-block.recipe-block--photo { --recipe-edge: clamp(18px, 4cqi, 32px); padding: 0; overflow: clip; }
+	.recipe-block--photo :is(.recipe-block__intro, .recipe-block__main, .recipe-block__video, .recipe-block__notes, .recipe-block__nutrition) { margin-inline: var(--recipe-edge); }
+	.recipe-block--photo > :last-child { margin-bottom: var(--recipe-edge); }
+	.recipe-block--photo > .recipe-block__top:not(:has(.recipe-block__photo)) { margin-top: var(--recipe-edge); }
+	.recipe-block.recipe-block--photo .recipe-block__photo img { aspect-ratio: 16 / 9; border-radius: 0; }
+	.recipe-block.recipe-block--photo .recipe-block__title { font-size: 1.9em; }
+
+	@container (min-width: 520px) {
+		.recipe-block.recipe-block--photo .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr); }
+		.recipe-block.recipe-block--photo .recipe-block__photo { order: 0; }
+		.recipe-block--photo .recipe-block__ingredients ul { columns: 2; column-gap: 36px; }
+		.recipe-block--photo .recipe-block__ingredients li { break-inside: avoid; }
+	}
+	@container (min-width: 600px) {
+		.recipe-block.recipe-block--photo .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+		.recipe-block.recipe-block--photo .recipe-block__steps img { max-width: 560px; }
+	}
+
+	@container (min-width: 600px) {
+		/* The two headings on one line. */
+		.recipe-block--panel .recipe-block__main:has(.recipe-block__ingredients) .recipe-block__steps { padding-top: 20px; }
+	}
+
 	@media print {
 		.recipe-block { container-type: normal; padding: 0; border: 0; }
 		.recipe-block .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr) 30%; gap: 24px; }
 		.recipe-block .recipe-block__photo { order: 1; }
 		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 28px; }
-		.recipe-block :is(.recipe-block__print, .recipe-block__steps img, .recipe-block__picture) { display: none; }
+		.recipe-block :is(.recipe-block__tools, .recipe-block__count button, .recipe-block__video, .recipe-block__steps img, .recipe-block__picture) { display: none; }
+		.recipe-block .recipe-block__count { display: inline; margin: 0; }
+		.recipe-block .recipe-block__count input { width: auto; height: auto; line-height: inherit; vertical-align: baseline; field-sizing: content; }
+		.recipe-block.recipe-block--panel .recipe-block__ingredients { padding: 0; background: none; }
+		.recipe-block--panel .recipe-block__main .recipe-block__steps { padding-top: 0; }
+		.recipe-block--panel .recipe-block__steps li:not(.recipe-block__picture)::before { border-color: currentColor; background: none; color: inherit; }
+		.recipe-block--photo.recipe-block > * { margin-inline: 0; }
+		.recipe-block.recipe-block--photo .recipe-block__intro { margin-inline: 0; }
+		.recipe-block--photo > :last-child { margin-bottom: 0; }
+		.recipe-block.recipe-block--photo .recipe-block__photo img { aspect-ratio: 4 / 3; border-radius: 6px; }
 		.recipe-block li { break-inside: avoid; }
 		.recipe-block :is(.recipe-block__heading, .recipe-block__group) { break-after: avoid; }
 

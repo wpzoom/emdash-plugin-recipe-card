@@ -6,7 +6,7 @@ export default function recipeCard(): PluginDescriptor {
 	return {
 		id: "recipe-card",
 		displayName: "Recipe card",
-		description: "Adds a recipe card to posts and pages, with a print button and recipe data for search engines.",
+		description: "Adds a recipe card to posts and pages, with adjustable servings, a print button and recipe data for search engines.",
 		version: manifest.version,
 		format: "native",
 		entrypoint: "emdash-plugin-recipe-card/plugin",
