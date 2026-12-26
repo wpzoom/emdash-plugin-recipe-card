@@ -1,0 +1,173 @@
+---
+import { getPluginSettings } from "emdash";
+import { Image } from "emdash/ui";
+import { duration, isEmpty, labels, readRecipe, type SavedRecipe } from "../recipe.ts";
+
+/** The "Recipe card" block inside a text. */
+interface Props {
+	node: Partial<SavedRecipe>;
+}
+const { node } = Astro.props;
+const recipe = readRecipe(node);
+if (isEmpty(recipe)) return;
+
+const words = labels(await getPluginSettings("recipes"));
+const time = (minutes: number) => minutes && duration(minutes, Astro.currentLocale);
+const facts = [
+	[words.prepTimeLabel, time(recipe.prepTime)],
+	[words.cookTimeLabel, time(recipe.cookTime)],
+	[words.totalTimeLabel, time(recipe.totalTime)],
+	[words.servingsLabel, recipe.servings],
+	[words.courseLabel, recipe.course],
+	[words.cuisineLabel, recipe.cuisine],
+].filter(([, value]) => value);
+---
+
+<section class="recipe-block" aria-label={recipe.title || undefined}>
+	<div class="recipe-block__top">
+		{recipe.photo && (
+			<div class="recipe-block__photo">
+				<Image image={recipe.photo} alt={recipe.title} width={720} height={540} sizes="(min-width: 700px) 360px, 100vw" />
+			</div>
+		)}
+		<div class="recipe-block__intro">
+			{recipe.title && <h2 class="recipe-block__title">{recipe.title}</h2>}
+			{recipe.summary && <p class="recipe-block__summary">{recipe.summary}</p>}
+			{facts.length > 0 && (
+				<dl class="recipe-block__facts">
+					{facts.map(([name, value]) => (
+						<div>
+							<dt>{name}</dt> <dd>{value}</dd>
+						</div>
+					))}
+				</dl>
+			)}
+			<button type="button" class="recipe-block__print">{words.printLabel}</button>
+		</div>
+	</div>
+	{recipe.ingredients.length + recipe.steps.length > 0 && (
+		<div class="recipe-block__main">
+			{recipe.ingredients.length > 0 && (
+				<div class="recipe-block__ingredients">
+					<h3 class="recipe-block__heading">{words.ingredientsLabel}</h3>
+					{recipe.ingredients.map((group) => (
+						<>
+							{group.heading && <h4 class="recipe-block__group">{group.heading}</h4>}
+							{group.items.length > 0 && <ul>{group.items.map((item) => <li>{item}</li>)}</ul>}
+						</>
+					))}
+				</div>
+			)}
+			{recipe.steps.length > 0 && (
+				<div class="recipe-block__steps">
+					<h3 class="recipe-block__heading">{words.stepsLabel}</h3>
+					{recipe.steps.map((group, i) => (
+						<>
+							{group.heading && <h4 class="recipe-block__group">{group.heading}</h4>}
+							{group.items.length > 0 && (
+								<ol start={recipe.steps.slice(0, i).flatMap((before) => before.items).length + 1}>
+									{group.items.map((step) => (
+										<li>
+											{step.text}
+											{step.photo && <Image image={step.photo} alt="" width={440} height={330} sizes="(min-width: 700px) 440px, 100vw" />}
+										</li>
+									))}
+								</ol>
+							)}
+						</>
+					))}
+				</div>
+			)}
+		</div>
+	)}
+	{recipe.notes.length > 0 && (
+		<div class="recipe-block__notes">
+			<h3 class="recipe-block__heading">{words.notesLabel}</h3>
+			{recipe.notes.map((note) => <p>{note}</p>)}
+		</div>
+	)}
+</section>
+
+<script>
+	import "./print.ts";
+</script>
+
+{/* Fonts and colours are the site's. Two classes each, so the site's own rules for lists, headings and images in text do not get in. */}
+<style is:global>
+	.recipe-block {
+		container-type: inline-size;
+		margin: 2em 0;
+		padding: clamp(18px, 4%, 32px);
+		border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+		border-radius: 8px;
+		overflow-wrap: anywhere;
+	}
+	.recipe-block .recipe-block__top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin: 0; }
+	.recipe-block .recipe-block__photo img { display: block; width: 100%; height: auto; margin: 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
+	.recipe-block .recipe-block__title { margin: 0; font-size: 1.6em; line-height: 1.2; }
+	.recipe-block .recipe-block__summary { margin: 10px 0 0; }
+	.recipe-block .recipe-block__facts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 16px 0 0; padding: 0; }
+	.recipe-block .recipe-block__facts > div { margin: 0; padding: 0; }
+	.recipe-block .recipe-block__facts :is(dt, dd) { display: inline; margin: 0; padding: 0; }
+	.recipe-block .recipe-block__facts dt { font-weight: 600; }
+	.recipe-block .recipe-block__print { display: block; width: fit-content; margin: 18px 0 0; cursor: pointer; }
+	/* Easy to overrule with the site's own rules for buttons. */
+	:where(.recipe-block__print) { padding: 9px 18px; border: 1px solid currentColor; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 600; line-height: 1.3; }
+	@media (scripting: none) {
+		.recipe-block .recipe-block__print { display: none; }
+	}
+	.recipe-block .recipe-block__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin: 28px 0 0; }
+	.recipe-block .recipe-block__heading { margin: 0 0 10px; font-size: 1.25em; line-height: 1.3; }
+	.recipe-block .recipe-block__group { margin: 18px 0 6px; font-size: 1em; line-height: 1.4; font-weight: 600; }
+	.recipe-block .recipe-block__heading + .recipe-block__group { margin-top: 0; }
+	.recipe-block :is(.recipe-block__ingredients ul, .recipe-block__steps ol) { margin: 0; padding: 0; padding-inline-start: 1.3em; list-style: disc; }
+	.recipe-block .recipe-block__steps ol { padding-inline-start: 1.7em; list-style: decimal; }
+	.recipe-block :is(.recipe-block__ingredients, .recipe-block__steps) li { margin: 0 0 6px; padding: 0; line-height: 1.5; }
+	.recipe-block .recipe-block__steps li { margin-bottom: 14px; padding-inline-start: 4px; }
+	.recipe-block .recipe-block__steps li::marker { font-weight: 600; }
+	.recipe-block .recipe-block__steps img { display: block; width: 100%; max-width: 440px; height: auto; margin: 10px 0 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
+	.recipe-block .recipe-block__notes { margin: 28px 0 0; }
+	.recipe-block .recipe-block__notes p { margin: 0 0 8px; }
+
+	@container (min-width: 520px) {
+		.recipe-block .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: 28px; }
+		.recipe-block .recipe-block__photo { order: 1; }
+	}
+	@container (min-width: 600px) {
+		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 36px; }
+	}
+
+	@media print {
+		.recipe-block { container-type: normal; padding: 0; border: 0; }
+		.recipe-block .recipe-block__top:has(.recipe-block__photo) { grid-template-columns: minmax(0, 1fr) 30%; gap: 24px; }
+		.recipe-block .recipe-block__photo { order: 1; }
+		.recipe-block .recipe-block__main:has(.recipe-block__ingredients):has(.recipe-block__steps) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 28px; }
+		.recipe-block :is(.recipe-block__print, .recipe-block__steps img) { display: none; }
+		.recipe-block li { break-inside: avoid; }
+		.recipe-block :is(.recipe-block__heading, .recipe-block__group) { break-after: avoid; }
+
+		/* The print button: hide all but the card, and undo the page's layout around it. */
+		.recipe-block-printing { color-scheme: only light; }
+		.recipe-block-printing body *:not(:has(.recipe-block--printing), .recipe-block--printing, .recipe-block--printing *) { display: none !important; }
+		.recipe-block-printing :is(body, body *):has(.recipe-block--printing) {
+			display: block !important;
+			position: static !important;
+			width: auto !important;
+			max-width: none !important;
+			height: auto !important;
+			min-height: 0 !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			border: 0 !important;
+			overflow: visible !important;
+			background: none !important;
+			transform: none !important;
+		}
+		.recipe-block-printing::before,
+		.recipe-block-printing::after,
+		.recipe-block-printing :is(body, :has(.recipe-block--printing), .recipe-block--printing)::before,
+		.recipe-block-printing :is(body, :has(.recipe-block--printing), .recipe-block--printing)::after { display: none !important; }
+		.recipe-block-printing .recipe-block--printing { margin: 0; font-size: 11pt; }
+		.recipe-block-printing :is(.recipe-block--printing, .recipe-block--printing *) { color: #000 !important; }
+	}
+</style>
