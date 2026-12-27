@@ -319,11 +319,11 @@ test("the card's words", () => {
 
 test("the plugin adds the data to pages with a recipe only", async () => {
 	const plugin = createPlugin();
-	const run = async (data, page = {}, bylines = [], votes = null, settings = {}) => {
+	const run = async (data, page = {}, bylines = [], votes = null, settings = {}, site = "https://example.com/") => {
 		const ctx = {
 			settings: { get: async (key) => settings[key] ?? null },
 			storage: { ratings: { get: async (key) => (votes instanceof Error ? Promise.reject(votes) : key === "posts/1" ? votes : null) } },
-			site: { url: "https://example.com/" },
+			site: { url: site },
 			content: { get: async () => data && { id: "1", data, publishedAt: "2026-01-02T00:00:00.000Z" } },
 			bylines: { getEntriesBylines: async () => [{ entryId: "1", bylines }] },
 		};
@@ -340,6 +340,11 @@ test("the plugin adds the data to pages with a recipe only", async () => {
 	assert.deepEqual([off.graph.aggregateRating, none], [undefined, []]);
 	assert.equal(one.kind, "jsonld");
 	assert.equal(one.graph.author.name, "Ana");
+	// A local address is not the page's own, and a public one is never replaced by the site's.
+	const steps = async (page, site) => (await run({ content: [full] }, page, [], null, {}, site))[0].graph.recipeInstructions[0].url.split("#")[0];
+	assert.equal(await steps({ url: "http://localhost:4321/post?a=1" }), "https://example.com/post?a=1");
+	assert.equal(await steps({ url: "https://example.com/post" }, "http://localhost:4321"), "https://example.com/post");
+	assert.equal(await steps({ canonical: "https://example.com/pie" }), "https://example.com/pie");
 	assert.equal(one.graph.datePublished, "2026-01-02T00:00:00.000Z");
 	// No image service here, so the photo's own address on the site's public domain.
 	assert.deepEqual(one.graph.image, ["https://example.com/_emdash/api/media/file/cake.jpg"]);

@@ -29,6 +29,8 @@ async function imageFor(photo: string, height: number, siteUrl: string) {
 
 const origin = (url?: string | null) => (url && URL.canParse(url) && /^https?:/i.test(url) ? new URL(url).origin : undefined);
 
+const LOCAL = /^(?:localhost|127\.0\.0\.1|\[::1\])$/;
+
 const options = (names: Record<string, string>) => Object.entries(names).map(([value, label]) => ({ value, label }));
 
 export function createPlugin() {
@@ -61,9 +63,11 @@ export function createPlugin() {
 				const authors = (credits?.bylines ?? []).map(({ byline }) => ({ name: byline.displayName, url: byline.websiteUrl }));
 				if (!authors.length && page.articleMeta?.author) authors.push({ name: page.articleMeta.author, url: null });
 				const siteUrl = origin(ctx.site.url) ?? origin(page.siteUrl) ?? new URL(page.url).origin;
-				// Behind a proxy the page can have an address that only the server knows.
-				const { pathname, search } = new URL(page.url);
-				const address = URL.canParse(page.canonical ?? "") ? page.canonical! : `${siteUrl}${pathname}${search}`;
+				// Behind a proxy the page can have an address that only the server knows. Otherwise its own is
+				// right: the site's can still be the one it was set up with.
+				const { hostname, pathname, search } = new URL(page.url);
+				const here = LOCAL.test(hostname) ? `${siteUrl}${pathname}${search}` : page.url;
+				const address = URL.canParse(page.canonical ?? "") ? page.canonical! : here;
 
 				const graphs = await Promise.all(
 					found.map((recipe) =>
