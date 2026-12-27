@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Improved: the recipe data links to each step, as Google recommends
+
 ## 0.4.1
 
 - Improved: the README names our WordPress plugin, Recipe Card Blocks

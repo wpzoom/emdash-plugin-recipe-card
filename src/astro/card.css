@@ -73,7 +73,7 @@
 /* Ingredients and steps */
 .recipe-block .recipe-block__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; margin-top: 28px; }
 .recipe-block .recipe-block__side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 28px; }
-.recipe-block :is(.recipe-block__ingredients, .recipe-block__steps) { scroll-margin-top: calc(var(--recipe-sticky-top, 0px) + 70px); }
+.recipe-block :is(.recipe-block__ingredients, .recipe-block__steps, .recipe-block__steps li) { scroll-margin-top: calc(var(--recipe-sticky-top, 0px) + 70px); }
 .recipe-block .recipe-block__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: 0 0 12px; }
 .recipe-block .recipe-block__heading { margin: 0 0 12px; font-size: 1.25em; line-height: 1.3; }
 .recipe-block .recipe-block__row .recipe-block__heading { margin: 0; }

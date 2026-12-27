@@ -61,6 +61,9 @@ export function createPlugin() {
 				const authors = (credits?.bylines ?? []).map(({ byline }) => ({ name: byline.displayName, url: byline.websiteUrl }));
 				if (!authors.length && page.articleMeta?.author) authors.push({ name: page.articleMeta.author, url: null });
 				const siteUrl = origin(ctx.site.url) ?? origin(page.siteUrl) ?? new URL(page.url).origin;
+				// Behind a proxy the page can have an address that only the server knows.
+				const { pathname, search } = new URL(page.url);
+				const address = URL.canParse(page.canonical ?? "") ? page.canonical! : `${siteUrl}${pathname}${search}`;
 
 				const graphs = await Promise.all(
 					found.map((recipe) =>
@@ -68,7 +71,7 @@ export function createPlugin() {
 							authors,
 							published: page.articleMeta?.publishedTime ?? entry.publishedAt,
 							image: (photo, height) => imageFor(photo, height, siteUrl),
-							url: URL.canParse(page.canonical ?? "") ? page.canonical! : page.url,
+							url: address,
 							rating: recipe.id ? average(votes, recipe.id) : null,
 						}),
 					),

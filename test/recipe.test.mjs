@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { safeJsonLdSerialize } from "emdash/page";
 import { createPlugin } from "../src/plugin.ts";
-import { check, DATA_VERSION, duration, ENTRY_TAG, EXTRAS, findRecipes, isEmpty, isPartnerLink, LABELS, labels, look, readRecipe, recipeData, shopLink, stampVersion, STYLES, TOOLS } from "../src/recipe.ts";
+import { check, DATA_VERSION, duration, ENTRY_TAG, EXTRAS, findRecipes, isEmpty, isPartnerLink, LABELS, labels, look, readRecipe, recipeData, shopLink, stampVersion, stepAnchor, STYLES, TOOLS } from "../src/recipe.ts";
 
 const image = (photo) => new URL(photo, "https://example.com").href;
 /** A step without marks. */
@@ -176,6 +176,13 @@ test("a heading holds until the next one", async () => {
 	]);
 });
 
+test("every step has its own address, numbered as on the card", async () => {
+	const recipe = readRecipe({ _key: "k1", title: "Pie", photo: "/a.jpg", steps: [{ text: "Mix." }, { photo: "/b.jpg" }, { heading: "Sauce", text: "Mix.\nBoil." }] });
+	const [first, sauce] = (await recipeData(recipe, { image, url: "https://example.com/pie?a=1#comments" })).recipeInstructions;
+	assert.deepEqual([first, ...sauce.itemListElement].map(({ url }) => url), [1, 2, 3].map((number) => `https://example.com/pie?a=1#recipe-k1-step-${number}`));
+	assert.equal(stepAnchor(readRecipe({ title: "Pie" }), 1), "recipe-step-1");
+});
+
 test("a photo is a web address or a file of the site", () => {
 	const photo = (value) => readRecipe({ photo: value }).photo;
 	for (const good of ["/a.jpg", "https://a.example/b.jpg?w=1", "http://a.example/b.jpg"]) assert.equal(photo(good), good);
@@ -215,6 +222,7 @@ test("equipment, social links and marks in the steps", async () => {
 	assert.deepEqual(data.tool, [{ "@type": "HowToTool", name: "Pan" }, { "@type": "HowToTool", name: "Bowl" }]);
 	assert.deepEqual(data.aggregateRating, { "@type": "AggregateRating", ratingValue: 4.5, ratingCount: 12 });
 	assert.deepEqual(data.recipeInstructions.map(({ text }) => text), ["Whisk.", "Simmer.", "Serve."]);
+	assert.equal(data.recipeInstructions[2].url, `${url}#${stepAnchor(recipe, 3)}`);
 	assert.deepEqual(data.video.hasPart, [
 		{ "@type": "Clip", name: "Whisk.", startOffset: 65, endOffset: 100, url: `${url}&recipe-video=65` },
 		{ "@type": "Clip", name: "Simmer.", startOffset: 120, url: `${url}&recipe-video=120` },

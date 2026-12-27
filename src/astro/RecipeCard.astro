@@ -2,7 +2,7 @@
 import { getPluginSettings } from "emdash";
 import { Image } from "emdash/ui";
 import { countServings, decimal, scales, splitAmount } from "../amounts.ts";
-import { duration, isEmpty, isPartnerLink, labels, look, NETWORKS, NUTRIENTS, readRecipe, shopLink, type SavedRecipe } from "../recipe.ts";
+import { duration, isEmpty, isPartnerLink, labels, look, NETWORKS, NUTRIENTS, readRecipe, shopLink, stepAnchor, type SavedRecipe } from "../recipe.ts";
 import Icon from "./Icon.astro";
 import { firstOnPage } from "./first.ts";
 import type { Words } from "./card.ts";
@@ -204,7 +204,7 @@ const scriptWords: Words = {
 							{group.items.length > 0 && (
 								<ol role="list">
 									{group.items.map((step) => (
-										<li value={step.number} class:list={{ "recipe-block__picture": !step.text }}>
+										<li id={step.text ? stepAnchor(recipe, step.number) : undefined} value={step.number} class:list={{ "recipe-block__picture": !step.text }}>
 											{step.text && (show.ingredientCheckboxes ? (
 												<label class="recipe-block__number">
 													<input type="checkbox" autocomplete="off" data-tick={`s${step.number}`} data-text={step.text.slice(0, 60)} aria-label={`${words.stepLabel} ${step.number}`} />

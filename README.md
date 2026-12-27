@@ -83,6 +83,8 @@ Base, Modern, Mint, Clean, Amber and Vibrant. Choose one for the site, or for a 
 
 The author in the recipe data is the post's byline.
 
+Google's test lists optional things as "non-critical issues". Photos for the steps, a video with its date, a byline and votes from readers each take some away. The test also asks for a short name for every step. The card has no field for that.
+
 ### Timers and video moments in a step
 
 A time in a step, such as "Bake for 25 minutes", becomes a timer by itself. This works in English, German, French, Spanish, Italian, Portuguese, Dutch and Romanian. To choose it yourself, add a mark to the step's text. Readers do not see the mark.

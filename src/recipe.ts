@@ -334,11 +334,14 @@ export interface Rating {
 /** The page's own parameter for a moment in the video. Astro's script on the card reads it. */
 export const MOMENT = "recipe-video";
 
+/** The id of a step on the page. It does not depend on which card is the first, so the card and the recipe data always agree. */
+export const stepAnchor = (recipe: Pick<Recipe, "id">, number: number) => `${recipe.id ? `recipe-${recipe.id}` : "recipe"}-step-${number}`;
+
 /** What the page knows and the recipe does not. */
 export interface Page {
 	authors?: Array<{ name: string; url?: string | null }>;
 	published?: string | null;
-	/** Address of the page, for the links to moments in the video. */
+	/** Address of the page the card is on, for the links to its steps and to moments in the video. */
 	url?: string;
 	rating?: Rating | null;
 	/** Full address of a photo that search engines may open, IMAGE_WIDTH wide and this high where the site can cut it. */
@@ -355,6 +358,13 @@ export async function recipeData(recipe: Recipe, page: Page): Promise<Json | nul
 		.filter((author) => author.name)
 		.map(({ name, url }) => ({ "@type": "Person", name, ...(/^https?:\/\//i.test(url ?? "") && { url }) }));
 	const ingredients = recipe.ingredients.flatMap((group) => group.items);
+	const stepUrl = (number: number) => {
+		const url = new URL(page.url!);
+		url.hash = stepAnchor(recipe, number);
+		return url.href;
+	};
+	// Counted as on the card, where a step with only a photo has no number.
+	const numbers = new Map(recipe.steps.flatMap((group) => group.items.filter((step) => step.text)).map((step, i) => [step, i + 1]));
 	const steps = await Promise.all(
 		recipe.steps.map(async (group) => {
 			const items = await Promise.all(
@@ -363,6 +373,7 @@ export async function recipeData(recipe: Recipe, page: Page): Promise<Json | nul
 					.map(async (step) => ({
 						"@type": "HowToStep",
 						text: step.text,
+						...(page.url && { url: stepUrl(numbers.get(step)!) }),
 						...(step.photo && { image: await page.image(step.photo, 900) }),
 					})),
 			);

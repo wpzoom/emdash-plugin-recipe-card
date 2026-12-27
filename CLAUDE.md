@@ -84,6 +84,7 @@ These are in the content of every site that uses the plugin. Do not rename them.
 | In the reader's browser, `recipe-card:...` | Ticks, timers, servings, and which recipes somebody voted on. |
 | Settings `ingredientsLabel`, `stepsLabel` and so on | The words on the card. An empty one means the usual word. |
 | CSS classes `recipe-block`, `recipe-block__...`, the properties `--recipe-...` in `README.md`, and the id `recipe` | Sites style them. |
+| Ids of the steps, `recipe-<_key>-step-<number>` | They are in the recipe data that Google has read. |
 
 New fields are fine without raising `dataVersion`.
 

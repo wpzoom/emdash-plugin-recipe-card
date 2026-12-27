@@ -1,6 +1,6 @@
 {
   "name": "emdash-plugin-recipe-card",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Recipe card plugin for EmDash: a block in six styles, with timers, star ratings, step-by-step cooking, adjustable servings, printing and recipe data for Google. By the makers of Recipe Card Blocks for WordPress (recipecard.io).",
   "keywords": [
     "emdash",
