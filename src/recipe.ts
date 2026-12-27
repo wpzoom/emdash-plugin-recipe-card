@@ -465,9 +465,7 @@ export function check(saved: unknown) {
 /** The looks a card can have, with the same names as in our WordPress plugin. The first one is used when nothing was chosen. */
 export const STYLES = {
 	base: "Base: clean and neutral",
-	slate: "Slate: ingredients beside the steps",
 	modern: "Modern: large photo on top",
-	onyx: "Onyx: black header",
 	mint: "Mint: soft colour header, round photo",
 	clean: "Clean: compact, small photo",
 	amber: "Amber: large photo, round buttons",
@@ -475,7 +473,12 @@ export const STYLES = {
 };
 export type Style = keyof typeof STYLES;
 /** What the styles were called before 0.3. */
-const OLD_STYLES: Record<string, Style> = { simple: "base", panel: "slate", photo: "modern" };
+const OLD_STYLES: Record<string, Style> = { simple: "base", photo: "modern" };
+/** The style with this name, if there is one. Recipes can still have the name of a style that is gone. */
+export function styleNamed(name: unknown): Style | undefined {
+	if (typeof name !== "string") return undefined;
+	return Object.hasOwn(OLD_STYLES, name) ? OLD_STYLES[name] : Object.hasOwn(STYLES, name) ? (name as Style) : undefined;
+}
 /** The colour of a style that has one, when the settings have none. */
 const COLOURS: Partial<Record<Style, string>> = { mint: "1b7a6c", amber: "b45309", vibrant: "1f7a6b" };
 
@@ -499,7 +502,7 @@ export const EXTRAS = { askButton: "Readers can ask ChatGPT about the recipe", p
 
 /** The saved settings, with the usual one where nothing was saved. */
 export function look(saved: Json, recipeStyle?: unknown) {
-	const style = [recipeStyle, saved.style].map((name) => (typeof name === "string" && Object.hasOwn(OLD_STYLES, name) ? OLD_STYLES[name] : name)).find((name): name is Style => typeof name === "string" && Object.hasOwn(STYLES, name)) ?? "base";
+	const style = styleNamed(recipeStyle) ?? styleNamed(saved.style) ?? "base";
 	const [, chosen] = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(text(saved.accentColor)) ?? [];
 	const hex = chosen ?? COLOURS[style];
 	const long = hex?.length === 3 ? hex.replace(/./g, "$&$&") : hex;

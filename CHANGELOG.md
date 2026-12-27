@@ -7,6 +7,7 @@
 - New: choose a recipe's own style from previews, beside the post
 - Improved: Load more on the Recipes page adds to the list
 - Improved: links to the card style and the settings on the Recipes page
+- Removed: the Slate and Onyx styles. Recipes with them now follow the site's style
 
 ## 0.3.0
 

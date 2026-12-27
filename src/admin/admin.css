@@ -13,7 +13,7 @@
 .recipe-admin button.recipe-admin__save { min-width: 88px; border-color: transparent; background: light-dark(#111, #fff); color: light-dark(#fff, #111); }
 .recipe-admin :is(button, input):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
-.recipe-admin__styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 20px; }
+.recipe-admin__styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 24px 20px; }
 .recipe-admin__styles legend { grid-column: 1 / -1; }
 .recipe-admin__styles label { display: block; position: relative; cursor: pointer; }
 .recipe-admin__styles[disabled] label { cursor: default; }

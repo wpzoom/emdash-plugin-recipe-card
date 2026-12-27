@@ -1,7 +1,7 @@
 /** The plugin's own parts of the admin: the "Card style" page, and the panel beside a post. EmDash finds them by the names exported here. */
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import { useEffect, useState } from "react";
-import { CORNERS, look } from "../recipe.ts";
+import { CORNERS, look, styleNamed } from "../recipe.ts";
 import { ADDRESS, css, reason } from "./shared.ts";
 import { Recipes } from "./Recipes.tsx";
 import { recipesIn, withStyle, type Found } from "./draft.ts";
@@ -162,8 +162,8 @@ function StylePanel({ editorDraft }: PanelProps) {
 					<Styles
 						key={`${recipe.field} ${recipe.index}`}
 						label={recipes.length > 1 ? recipe.title || `Recipe ${i + 1}` : "Card style"}
-						// A name from 0.2 is shown as what it is called now.
-						chosen={recipe.style === "same" ? "same" : look({}, recipe.style).style}
+						// A name from 0.2 is shown as what it is called now. A style that is gone looks like the site's.
+						chosen={styleNamed(recipe.style) ?? "same"}
 						onChoose={(style) => choose(recipe, style)}
 						saved={saved}
 						disabled={readOnly}

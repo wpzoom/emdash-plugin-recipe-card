@@ -44,11 +44,11 @@ Restart or deploy the site.
 
 ![One step of a recipe on the whole screen, with a running timer](screenshots/cooking.png)
 
-## Eight styles
+## Six styles
 
-Base, Slate, Modern, Onyx, Mint, Clean, Amber and Vibrant. Choose one for the site, or for a single recipe. Fonts and text colours come from the site, in light and dark mode. You pick the style, the accent colour and the corners from previews in the admin.
+Base, Modern, Mint, Clean, Amber and Vibrant. Choose one for the site, or for a single recipe. Fonts and text colours come from the site, in light and dark mode. You pick the style, the accent colour and the corners from previews in the admin.
 
-![The eight card styles](screenshots/styles.png)
+![The six card styles](screenshots/styles.png)
 
 <img src="screenshots/phone.png" width="420" alt="The recipe card on a phone"> <img src="screenshots/print.png" width="310" alt="The printed recipe">
 
@@ -103,7 +103,7 @@ A time in a step, such as "Bake for 25 minutes", becomes a timer by itself. This
 
 ## Changing the look
 
-Open **Card style** in the admin's menu, under Plugins. It shows all eight styles, with your accent colour and corners as you pick them.
+Open **Card style** in the admin's menu, under Plugins. It shows all six styles, with your accent colour and corners as you pick them.
 
 <img src="screenshots/style.png" width="820" alt="The Card style page, with a preview of every style">
 
@@ -126,7 +126,7 @@ For more, set these in the site's CSS:
 | Property | For |
 | --- | --- |
 | `--recipe-background`, `--recipe-panel`, `--recipe-border` | The card, the grey panels and the border |
-| `--recipe-header`, `--recipe-on-header` | The coloured top of Onyx, Mint and Vibrant, and the text on it |
+| `--recipe-header`, `--recipe-on-header` | The coloured top of Mint and Vibrant, and the text on it |
 | `--recipe-heading-font`, `--recipe-title-size` | Headings |
 | `--recipe-radius`, `--recipe-padding` | Corners and space |
 | `--recipe-star` | Stars |

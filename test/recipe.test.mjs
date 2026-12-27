@@ -109,11 +109,14 @@ test("the look of the card", () => {
 	const usual = { ...Object.fromEntries(Object.keys(TOOLS).map((tool) => [tool, true])), ...Object.fromEntries(Object.keys(EXTRAS).map((extra) => [extra, false])) };
 	assert.deepEqual(look({}), { style: "base", accent: null, radius: "8px", amazonTag: "", ...usual });
 	for (const style of Object.keys(STYLES)) assert.equal(look({ style }).style, style);
-	assert.equal(look({ style: "slate" }, "onyx").style, "onyx");
-	assert.equal(look({ style: "slate" }, "same").style, "slate");
+	assert.equal(look({ style: "clean" }, "mint").style, "mint");
+	assert.equal(look({ style: "clean" }, "same").style, "clean");
+	// Styles of 0.3 that are gone: a recipe follows the site, and a site gets the usual one.
+	assert.deepEqual(["slate", "onyx", "panel"].map((style) => look({ style: "clean" }, style).style), ["clean", "clean", "clean"]);
+	assert.equal(look({ style: "onyx" }).style, "base");
 	assert.equal(look({ style: "toString" }, {}).style, "base");
 	// The names of 0.2.
-	assert.deepEqual(["simple", "panel", "photo"].map((style) => look({}, style).style), ["base", "slate", "modern"]);
+	assert.deepEqual(["simple", "photo"].map((style) => look({}, style).style), ["base", "modern"]);
 	assert.equal(look({ corners: "square" }).radius, "0px");
 	assert.equal(look({ corners: "constructor;" }).radius, "8px");
 	assert.equal(look({ amazonTag: "a b&c" }).amazonTag, "");

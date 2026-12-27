@@ -18,16 +18,16 @@ test("finds every recipe in every field of a post", () => {
 test("changes the style of one recipe and nothing else", () => {
 	const before = [text, recipe("a"), recipe("b", { style: "mint" })];
 	const copy = structuredClone(before);
-	assert.deepEqual(withStyle(before, { index: 1, block: "b" }, "onyx"), [text, recipe("a"), recipe("b", { style: "onyx" })]);
+	assert.deepEqual(withStyle(before, { index: 1, block: "b" }, "vibrant"), [text, recipe("a"), recipe("b", { style: "vibrant" })]);
 	assert.deepEqual(before, copy);
 });
 
 test("finds the recipe again after the text has changed", () => {
 	const [, b] = recipesIn({ content: [recipe("a"), recipe("b"), recipe("c")] });
-	assert.deepEqual(withStyle([recipe("b"), recipe("c")], b, "onyx"), [recipe("b", { style: "onyx" }), recipe("c")]);
-	assert.equal(withStyle([recipe("a"), recipe("c")], b, "onyx"), null);
+	assert.deepEqual(withStyle([recipe("b"), recipe("c")], b, "vibrant"), [recipe("b", { style: "vibrant" }), recipe("c")]);
+	assert.equal(withStyle([recipe("a"), recipe("c")], b, "vibrant"), null);
 	// Copies with the same key, and blocks without one.
-	assert.deepEqual(withStyle([recipe("b"), recipe("b")], b, "onyx"), [recipe("b"), recipe("b", { style: "onyx" })]);
+	assert.deepEqual(withStyle([recipe("b"), recipe("b")], b, "vibrant"), [recipe("b"), recipe("b", { style: "vibrant" })]);
 	const bare = { _type: "recipeCard", title: "x" };
-	assert.deepEqual(withStyle([bare, { ...bare }], { index: 0, block: "" }, "onyx"), [{ ...bare, style: "onyx" }, bare]);
+	assert.deepEqual(withStyle([bare, { ...bare }], { index: 0, block: "" }, "vibrant"), [{ ...bare, style: "vibrant" }, bare]);
 });

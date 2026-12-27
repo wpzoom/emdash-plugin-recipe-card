@@ -17,7 +17,7 @@ interface Props {
 	usual?: Style;
 }
 
-/** The eight styles as pictures, to pick one. */
+/** The styles as pictures, to pick one. */
 export function Styles({ label, chosen, onChoose, saved, disabled, usual }: Props) {
 	const group = useId();
 	const choices = [...(usual ? [{ value: "same", style: usual, name: "Same as the site", about: NAMES.find(({ style }) => style === usual)!.name }] : []), ...NAMES.map((name) => ({ ...name, value: name.style as string }))];

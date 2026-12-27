@@ -21,7 +21,7 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - `src/amounts.ts` changes the amounts in an ingredient line. It runs in the reader's browser, always from the line as it was written, never from a rounded one.
 - `src/time.ts` finds the times in a step, and reads the marks `[timer ...]` and `[clip ...]`. The marks are in the text because EmDash's list of steps has no list inside it.
 - Each tool for readers has its own file in `src/astro`. `card.ts` holds what they share. They work on the page as it is drawn, so a card without scripts is still a full recipe. `print.ts` loads the QR code (`uqr`) only when somebody prints.
-- CSS: `card.css` is what all styles share, `styles.css` the eight styles, `print.css` the paper. Rules repeat `.recipe-block` to win over a theme's rules for text.
+- CSS: `card.css` is what all styles share, `styles.css` the six styles, `print.css` the paper. Rules repeat `.recipe-block` to win over a theme's rules for text.
 - Votes: one record per entry in the plugin's storage, written with `compareAndSet` so that two at once both count. The page's `recipe-card-entry` meta tag tells the script which entry it is on. The average on the card is asked for in the browser, so it is right on cached pages. The one in the recipe data is from when the page was made.
 - `content:afterDelete` also runs when an entry goes to the trash. Only `permanent` removes its votes.
 - `video.ts` talks to the YouTube and Vimeo players by message, without their scripts. Vimeo answers with its old names (`playProgress`, not `timeupdate`). Some Vimeo samples are copy-protected and do not play in every browser. Test with `https://vimeo.com/1084537`.
@@ -38,7 +38,7 @@ A native EmDash plugin, published as the npm package `emdash-plugin-recipe-card`
 - **A block, not a content type.** It works in any post or page right after installing, with no template to change. If a recipe list or index is wanted later, a content type can use the same fields and the same `readRecipe`.
 - **The card is native only.** EmDash's registry takes sandboxed plugins, and those cannot bring a block or draw it in the page. An isolated frame would lose the site's fonts, printing and the recipe data. `registry/` holds a simpler plugin for the registry, see below.
 - **No recipe data without a title and a photo.** Google requires both, and incomplete data shows up as errors in Search Console.
-- **Eight styles, after our WordPress plugin.** The first three of 0.2 were not enough next to other plugins. They share one markup and one print sheet, so a new field is added once. The accent colour is used as a fill, not for text, so it stays readable on any background.
+- **Six styles, after our WordPress plugin.** The first three of 0.2 were not enough next to other plugins. Slate and Onyx were in 0.3.0 and are kept for a PRO version. Their code is in commit `e1e1848`. They share one markup and one print sheet, so a new field is added once. The accent colour is used as a fill, not for text, so it stays readable on any background.
 - **Ticks and timers stay in the reader's browser.** A reload in the middle of cooking must not lose them. "Start again" clears them.
 - **No made-up ratings.** Only votes that readers gave reach Google. There is no field to type a rating in.
 - **No buttons for shops.** Walmart and Kroger are only in the US and need partner accounts. Copying the ingredients works everywhere.
@@ -79,7 +79,7 @@ These are in the content of every site that uses the plugin. Do not rename them.
 | `vegetarian`, `vegan`, `glutenFree`, `dairyFree`, `lowLactose`, `lowFat`, `lowCalorie`, `lowSalt`, `halal`, `kosher`, `hindu` | True or false. |
 | `calories`, `fat`, `saturatedFat`, `carbs`, `fiber`, `sugar`, `protein`, `sodium` | For one serving. Calories is a number, the rest is text in grams, sodium in milligrams. |
 | `video`, `videoDate` | The address of the YouTube or Vimeo page, and a date as `2026-12-31`. |
-| `style`: `base`, `slate`, `modern`, `onyx`, `mint`, `clean`, `amber`, `vibrant`, `same` | The recipe's own card style. `same` or nothing means the one in the settings. `simple`, `panel` and `photo` are the names of 0.2, and still work. |
+| `style`: `base`, `modern`, `mint`, `clean`, `amber`, `vibrant`, `same` | The recipe's own card style. `same` or nothing means the one in the settings. `simple` and `photo` are names of 0.2, and still work. `slate`, `onyx` and `panel` (the name of Slate in 0.2) can still be in recipes: they look like the site's style until PRO brings them back. Do not use these names for anything else. |
 | Settings `style`, `accentColor`, `corners`, `amazonTag`, and the switches in `TOOLS` and `EXTRAS` in `src/recipe.ts` | |
 | In the reader's browser, `recipe-card:...` | Ticks, timers, servings, and which recipes somebody voted on. |
 | Settings `ingredientsLabel`, `stepsLabel` and so on | The words on the card. An empty one means the usual word. |
