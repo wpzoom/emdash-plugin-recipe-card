@@ -2,7 +2,8 @@ import { definePlugin, type PluginContext } from "emdash";
 import manifest from "../package.json" with { type: "json" };
 import { listRecipes } from "./page.ts";
 import { average, entryKey, readRatings, vote } from "./ratings.ts";
-import { BLOCK, CORNERS, DIETS, ENTRY_TAG, EXTRAS, findRecipes, IMAGE_WIDTH, JUMP, LABELS, look, NUTRIENTS, readRecipe, recipeData, stampVersion, STYLES, TOOLS, type Diet, type Nutrient } from "./recipe.ts";
+import { BLOCK, CORNERS, DIETS, ENTRY_TAG, EXTRAS, findRecipes, IMAGE_WIDTH, JUMP, LABELS, NUTRIENTS, readRecipe, recipeData, stampVersion, STYLES, TOOLS, type Diet, type Nutrient } from "./recipe.ts";
+import { siteStyle } from "./settings.ts";
 
 /**
  * Full address of a photo, cut to a size for search engines.
@@ -52,6 +53,8 @@ export function createPlugin() {
 				const [[credits], rated] = await Promise.all([
 					ctx.bylines?.getEntriesBylines(collection, [entry.id]).then((all) => all ?? []) ?? [],
 					ctx.settings.get<boolean>("ratings").then((on) => on !== false),
+					// Only to replace an old name. The card has its own way to the settings.
+					siteStyle(ctx.settings).catch(() => {}),
 				]);
 				// A page without its votes is better than no recipe data.
 				const votes = rated ? await ctx.storage.ratings!.get(key).catch(() => null) : null;
@@ -91,8 +94,8 @@ export function createPlugin() {
 				methods: ["GET"],
 				permission: "content:read_drafts",
 				handler: async (ctx) => {
-					const [style, accentColor, corners] = await Promise.all(["style", "accentColor", "corners"].map((key) => ctx.settings.get(key)));
-					return { style: look({ style }).style, accentColor: typeof accentColor === "string" ? accentColor : "", corners: typeof corners === "string" && Object.hasOwn(CORNERS, corners) ? corners : "rounded" };
+					const [style, accentColor, corners] = await Promise.all([siteStyle(ctx.settings), ctx.settings.get("accentColor"), ctx.settings.get("corners")]);
+					return { style, accentColor: typeof accentColor === "string" ? accentColor : "", corners: typeof corners === "string" && Object.hasOwn(CORNERS, corners) ? corners : "rounded" };
 				},
 			},
 		},

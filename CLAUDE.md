@@ -79,7 +79,7 @@ These are in the content of every site that uses the plugin. Do not rename them.
 | `vegetarian`, `vegan`, `glutenFree`, `dairyFree`, `lowLactose`, `lowFat`, `lowCalorie`, `lowSalt`, `halal`, `kosher`, `hindu` | True or false. |
 | `calories`, `fat`, `saturatedFat`, `carbs`, `fiber`, `sugar`, `protein`, `sodium` | For one serving. Calories is a number, the rest is text in grams, sodium in milligrams. |
 | `video`, `videoDate` | The address of the YouTube or Vimeo page, and a date as `2026-12-31`. |
-| `style`: `base`, `modern`, `mint`, `clean`, `amber`, `vibrant`, `same` | The recipe's own card style. `same` or nothing means the one in the settings. `simple` and `photo` are names of 0.2, and still work. `slate`, `onyx` and `panel` (the name of Slate in 0.2) can still be in recipes: they look like the site's style until PRO brings them back. Do not use these names for anything else. |
+| `style`: `base`, `modern`, `mint`, `clean`, `amber`, `vibrant`, `same` | The recipe's own card style. `same` or nothing means the one in the settings. `simple` and `photo` are names of 0.2, and still work. `slate`, `onyx` and `panel` (the name of Slate in 0.2) can still be in recipes: they look like the site's style until PRO brings them back. In the site's settings such a name is removed (`src/settings.ts`), because EmDash's settings page saves nothing while it is there. Do not use these names for anything else. |
 | Settings `style`, `accentColor`, `corners`, `amazonTag`, and the switches in `TOOLS` and `EXTRAS` in `src/recipe.ts` | |
 | In the reader's browser, `recipe-card:...` | Ticks, timers, servings, and which recipes somebody voted on. |
 | Settings `ingredientsLabel`, `stepsLabel` and so on | The words on the card. An empty one means the usual word. |
