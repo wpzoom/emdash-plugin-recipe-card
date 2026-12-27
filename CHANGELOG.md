@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Improved: the README names our WordPress plugin, Recipe Card Blocks
+
 ## 0.4.0
 
 - New: Card style page in the admin, with a preview of every style

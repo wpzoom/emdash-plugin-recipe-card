@@ -2,6 +2,8 @@
 
 A plugin that adds a recipe card to posts and pages on an [EmDash](https://emdashcms.com) site. Readers cook from it step by step, with timers, and print it. Search engines get the recipe as data.
 
+From [WPZOOM](https://www.wpzoom.com), the makers of [Recipe Card Blocks](https://recipecard.io), a recipe plugin for WordPress. The card and its styles are based on that plugin.
+
 ![A recipe card with a photo, stars, times and ingredients](screenshots/card.png)
 
 ## Install
@@ -182,4 +184,4 @@ npm run build
 
 Photos in the screenshots: Monika Grabkowska and Nathalie Jolie on Unsplash. The logos of the share buttons are from [Simple Icons](https://simpleicons.org) and belong to their owners.
 
-This plugin is made by [WPZOOM](https://www.wpzoom.com). It is not affiliated with EmDash, Cloudflare or Google.
+This plugin is made by [WPZOOM](https://www.wpzoom.com). For WordPress we make [Recipe Card Blocks](https://recipecard.io), also [on WordPress.org](https://wordpress.org/plugins/recipe-card-blocks-by-wpzoom/). This plugin is not affiliated with EmDash, Cloudflare or Google.
